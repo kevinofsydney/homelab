@@ -19,7 +19,6 @@ Rules for maintaining this file:
 | 6 | Hardware health, BIOS and UPS audit | Check hardware and power recovery | Read-only inspection; changes need approval | ~30 min at the machine | Disk and BIOS inspected; no UPS; CPU/RAM diagnostics and physical recovery untested |
 | 12 | Fix MagicDNS tailnet-wide (owner console action) | Tailnet device names return NXDOMAIN on Titan even from `tailscale debug resolve`, so `<nas>.<tailnet>.ts.net`-style names fail; the NAS access workaround is separate | Owner-side client verification | 5 min | Tailscale internal lookup works on Titan; Windows DNS still fails |
 | 13 | Root-cause the codex/bwrap sandbox failure on the dev VM | Original EPERM is no longer reproducible; workspace-write restored and tested, root cause unknown | No — guest-local diagnosis | ~1 h | Open; root cause unknown |
-| 15 | Renew Hermes's GitHub token before 2026-11-27 | Hermes loses clone, push and PR access when the fine-grained token expires | Owner creates the token and enters it | 10 min | Not started |
 | 16 | Delete VM 101 snapshot `pre-hermes-sudo-20261028` | It is the rollback point for the sudo change; a lingering snapshot grows and pins old disk state | Yes, owner decides when | 2 min | Keep until Hermes self-administration has run cleanly for a few days |
 | 17 | Owner-side Telegram check of `/repo` and `/sysupgrade` | Both were verified through `getMyCommands` and `hermes chat -q`, not by tapping in Telegram | No | 5 min | Not started |
 | 18 | Finish Immich monitoring: Kuma alerts and remaining checks | No alert exists for an Immich outage yet; Hermes triage itself is deployed | Owner actions in Kuma and Immich; stopping a container needs approval | ~20 min | Status path, tailnet grant and `/immich` deployed 2026-11-02; Kuma monitors, the optional queue key and acceptance checks 6 and 7 remain. See [Immich monitoring](../docs/immich-monitoring.md) |
@@ -75,13 +74,6 @@ The previously observed EPERM is not currently reproducible, so its underlying c
 
 Restored `sandbox_mode = "workspace-write"` while preserving `approval_policy = "on-request"`; the prior private configuration is `/home/coder/.codex/config.toml.pre-workspace-sandbox-20261028`. A real ephemeral Codex 0.165.0 session reported `workspace-write` and successfully ran `/bin/pwd`. The standalone `codex sandbox` command without an explicit policy remained read-only in testing; do not confuse it with an end-to-end workspace-write session. Follow up if EPERM recurs or its cause can be established; do not claim a root cause from the successful retest.
 
-### 15. Hermes GitHub token
-
-The fine-grained token (all repositories, Contents and Pull requests read/write, no Workflows) reports `github-authentication-token-expiration: 2026-11-27 02:42:03 UTC`.
-
-- Create a replacement with the same scopes in GitHub. Then on VM 101 run `sudo -iu hermes hermes-secret github --replace`, restart the gateway, and check it with an API identity call (never print the token). Revoke the old token.
-- Done when: `/repo` lists repositories with the new token and the old one is revoked.
-
 ### 16. VM 101 rollback snapshot
 
 `qm listsnapshot 101` shows `pre-hermes-sudo-20261028`, taken before Hermes was given sudo and the Docker sandbox was dropped. It also predates Hermes's upgrade of VM 101 to Ubuntu 26.04.1 (2026-10-28), so restoring it would roll back the release too. Config backups on the VM: `~/.hermes/config.yaml.pre-sudo-20261028`, `.pre-sysupgrade-20261028` and `.pre-repo-20261028`.
@@ -104,6 +96,7 @@ Recorded here so a fresh agent does not redo them. Dates are the day the work wa
 
 | Item | Evidence |
 | --- | --- |
+| Hermes GitHub token renewal (todo 15) | 2026-11-30: the old token had expired (401). The owner entered a no-expiry fine-grained replacement with the same scopes; `GET /user` returned 200 with no expiration header, `list-repos.py` listed 37 repositories, and the gateway restarted active. The old token had already expired, so no revocation was needed. |
 | Hermes Telegram gateway access tests | Owner chat and reboot recovery previously verified; on 2026-10-28 the owner reported a second account received no reply and the gateway journal recorded unauthorized-user blocks. The owner also reported Telegram refused to add the bot to a test group; earlier Bot API `getMe` reported `can_join_groups: false`. |
 | dev VM package leftovers | On 2026-10-28 the obsolete duplicate cloud-init logrotate conffile was backed up, logrotate succeeded, and `systemctl is-system-running` returned `running`. Five obsolete package configurations and the stale upgrade marker were removed after backup. `python3.12-venv` is deliberately retained in `rc` state because its purge script removes shared Python wheel paths potentially used by newer Python installations. |
 | DeepSeek Harness in the pinned installer | PR #63 pinned dsh 0.2.1-rc.2 and the top-level tarball SHA-512; isolated install and `dsh --version` succeeded. The updated guest installer matched the merged source SHA-256, and its read-only check matched installed versions and launchers. Installed contents and transitive dependencies are not independently hashed. |
