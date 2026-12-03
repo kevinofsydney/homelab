@@ -39,6 +39,7 @@ See the [topology and resource diagram](docs/homelab-diagram.md) for current all
 - `compose/uptime-kuma/`: private status dashboard and deployment runbook.
 - [Hermes runbook](docs/hermes-runbook.md): operating the Telegram coding agent on VM 101.
 - `compose/n8n/`: planned private n8n stack with a Telegram long-polling relay; not deployed.
+- [Plex media requests](docs/media-stack.md): Seerr and *arr stack design, host sizing and deployment runbook.
 - `scripts/`: preflight, provisioning, deployment and backup validation.
 - `docs/`: architecture, security, storage, recovery and upstream source notes.
 - `agents/`: permission boundaries and issue-to-PR design.
