@@ -1,6 +1,6 @@
 # Self-hosted n8n (planned)
 
-**Status: VM created and staged; n8n not started.** Live progress is in [Deployment evidence](#deployment-evidence). On 2026-11-24 the owner asked to move the cloud n8n workflows to the homelab, after the cloud plan's monthly execution cap became a limit. This README is the deployment plan and runbook. Every step marked **approval** changes running infrastructure, networks, credentials or backups and needs the owner's explicit go-ahead under [`AGENTS.md`](../../AGENTS.md). Nothing here has run yet.
+**Status: n8n running (tailnet only); relay, owner setup and migration pending.** Live progress is in [Deployment evidence](#deployment-evidence). On 2026-11-24 the owner asked to move the cloud n8n workflows to the homelab, after the cloud plan's monthly execution cap became a limit. This README is the deployment plan and runbook. Every step marked **approval** changes running infrastructure, networks, credentials or backups and needs the owner's explicit go-ahead under [`AGENTS.md`](../../AGENTS.md). Nothing here has run yet.
 
 ## Design
 
@@ -79,5 +79,11 @@ Record dated evidence for each step here and in [`agents/context.md`](../../agen
 **2026-12-09:** a read-only check over pinned SSH confirmed the VM and Docker were running. The n8n Compose service had no running or stopped container, the loopback health endpoint refused the connection, and the private HTTPS health endpoint returned HTTP 502.
 
 **2026-12-09 (later):** the owner chose a **straight cutover** instead of the parallel run. The owner unpublished every cloud workflow on 2026-12-07 because the Google account behind the event spreadsheets reached its storage limit, so nothing writes to the cloud data tables or Drive any more. The homelab uses the production bot and the existing service accounts. The Google storage limit still has to be resolved before go-live, because the homelab writes to the same Drive. Step 3: the owner then upgraded the cloud to 3.6.0, so the stack is pinned to 3.6.0 by index digest. Registry metadata shows the amd64 image runs as user `node` with Node 26.13. The snapshots use none of the nodes v3 removed. Check `id -u` and `n8n --version` on the VM when it is pulled.
+
+**2026-12-09 (later, owner approved starting n8n):** steps 3 and 7, n8n only.
+- Installed the repository's `compose.yml`, `telegram-relay.mjs` and `deploy-n8n.sh` on the VM (root-owned); SHA-256 sums match the repository.
+- Pulled the pinned 3.6.0 image. `id -u` is 1000, `n8n --version` is 3.6.0 and Node has `fetch`.
+- Started the `n8n` service alone with `docker compose up -d n8n`. `deploy-n8n.sh` still refuses, by design, because the relay's bot token file is missing and `.env` still has the `N8N_BACKUP_SOURCE` placeholder. The relay starts after the token is placed and the router is imported.
+- The container is healthy. Loopback `/healthz` returned 200, port 5678 listens on 127.0.0.1 only, a request to the VM's LAN address on 5678 was refused, and `/healthz` through `tailscale serve` returned 200 from the operator device. Database migrations ran on first start, and the encryption key file exists in the data directory. The owner copies it next (step 8).
 
 **Not yet verified:** firewall and service behaviour after a reboot, n8n start and owner setup, backups, restore, the relay end to end, and every later step.
