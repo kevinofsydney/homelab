@@ -41,3 +41,6 @@ all:
           ansible_ssh_private_key_file: REPLACE_ABSOLUTE_PRIVATE_KEY_PATH
           # Leave undefined until the tailnet policy in docs/immich-monitoring.md is in place.
           # hermes_immich_status_ip: REPLACE_IMMICH_TAILSCALE_IP
+          # Leave undefined until the tailnet grant to the n8n VM is in place (docs/hermes-runbook.md#n8n).
+          # hermes_n8n_ip: REPLACE_N8N_TAILSCALE_IP
+          # hermes_n8n_base_url: https://REPLACE_N8N_TAILNET_NAME
