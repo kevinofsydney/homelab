@@ -1,6 +1,6 @@
 # Plex media requests and automation
 
-**Status (2026-12-03) — design and deployment procedure.** The media Compose stack, VM, export, Plex changes and access policy are pending. The owner requested documentation. Live infrastructure changes require separate approval under [AGENTS.md](../AGENTS.md).
+**Status (2026-12-09) — source prepared.** The [Compose stack and operator procedure](../compose/media/README.md) prepare Seerr, Radarr, Sonarr, Prowlarr and qBittorrent. VM provisioning, export creation, Plex integration and private access changes remain pending. Resolve the capacity gate before provisioning.
 
 **Phase 1 audit (2026-12-09) — representative overlap pending.** Proxmox's observed Week load and thin-pool guard support retaining the proposed size. VM ID 150 was available when checked. The QNAP audit verified the target ext4 volume, current export restrictions and existing Plex folders. The target volume had 4.15 TiB available, shared with the backup export. A separate shared folder on that filesystem can host both downloads and media. See the [audit evidence and acceptance gate](../agents/handoffs/media-phase-1-audit.md).
 
@@ -41,7 +41,7 @@ Measure before resizing. If memory is tight, review running the 8 GiB developmen
 ## 2. Prepare the source PR
 
 1. Confirm the downloader, indexers, expected maximum release size and the initial movie and TV quality profiles. Keep account values and API keys in ignored configuration or a secret store.
-2. Add `compose/media/compose.yml`, `compose/media/.env.example`, a plan-first deploy wrapper and a mount-gated systemd unit using the [Compose contract](../compose/README.md) and [Immich startup pattern](../compose/immich/README.md). These files are pending. Review stable upstream images for amd64 and pin digests. Use local SSD directories for application databases, configuration and downloader state. Apply verified non-root service identities. Keep the Docker socket outside the containers.
+2. Review the [prepared media source](../compose/media/README.md) against the [Compose contract](../compose/README.md). It pins amd64 images by digest, puts application databases and configuration on local SSD, and uses non-root service identities. The mount-gated systemd unit uses the same exact-source mount check as Immich.
 3. Define a private Docker bridge so Seerr, Prowlarr, Sonarr, Radarr and the downloader can call each other by service name. Allow the outbound access each service needs. Publish Seerr and any admin UI needed for SSH forwarding to loopback only. Include health checks and disable Docker restart policies that would bypass the mount gate. Render Compose, run source validation, and review the deployment PR before applying it.
 
 ## 3. Provision the guest and storage

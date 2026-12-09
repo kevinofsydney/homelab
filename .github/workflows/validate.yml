@@ -71,3 +71,24 @@ jobs:
           docker compose -f compose/n8n/compose.yml config --quiet
       - name: Test the n8n Telegram relay
         run: node --test compose/n8n/telegram-relay.test.mjs
+      - name: Validate the media mount gate and start isolated test containers
+        run: |
+          fixture="$PWD/.local/media-validation"
+          mkdir -p "$fixture/local"/{seerr,radarr,sonarr,prowlarr,qbittorrent}
+          mkdir -p "$fixture/nas/data"/{downloads/{incomplete,movies,tv},media/{movies,tv}}
+          sudo chown -R 1000:1000 "$fixture"
+          printf 'MEDIA_LOCAL_ROOT=%s/local\nMEDIA_NAS_ROOT=%s/nas\nMEDIA_NAS_SOURCE=fixture.invalid:/validation\nMEDIA_UID=1000\nMEDIA_GID=1000\n' "$fixture" "$fixture" > "$fixture/env"
+          sudo install -o root -g root -m 0600 "$fixture/env" compose/media/.env
+          if sudo bash scripts/deploy-media.sh --check > "$fixture/gate.log" 2>&1; then
+            echo 'Mount gate accepted a local directory'
+            exit 1
+          fi
+          grep -q 'Media mount check failed' "$fixture/gate.log"
+          docker compose --project-name media-source-test --env-file "$fixture/env" -f compose/media/compose.yml config --quiet
+          docker compose --project-name media-source-test --env-file "$fixture/env" -f compose/media/compose.yml up -d --wait --wait-timeout 180
+      - name: Remove isolated media test containers
+        if: always()
+        run: |
+          if test -f .local/media-validation/env; then
+            docker compose --project-name media-source-test --env-file .local/media-validation/env -f compose/media/compose.yml down
+          fi
