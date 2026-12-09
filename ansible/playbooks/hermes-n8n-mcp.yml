@@ -22,6 +22,14 @@
           - ansible_facts['hostname'] == 'hermes-agent'
           - hermes_n8n_base_url is match('^https://[a-z0-9.-]+$')
 
+    # The guest joins the tailnet with --accept-dns=false, so it can't resolve MagicDNS names.
+    - name: Resolve the n8n tailnet name to its Tailscale address
+      ansible.builtin.lineinfile:
+        path: /etc/hosts
+        regexp: "\\s{{ hermes_n8n_base_url | urlsplit('hostname') | regex_escape }}$"
+        line: "{{ hermes_n8n_ip }} {{ hermes_n8n_base_url | urlsplit('hostname') }}"
+      when: hermes_n8n_ip is defined
+
     # Hermes owns and edits this skill (owner decision 2026-10-28); seed it only once.
     - name: Seed the n8n skill in Hermes's own skills directory
       ansible.builtin.copy:

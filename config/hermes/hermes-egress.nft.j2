@@ -7,7 +7,8 @@
 # Proxmox VM firewall: rootless Docker sends sandbox DNS straight to the router.
 # Only this table is replaced; no other ruleset is flushed.
 # Rendered by ansible/playbooks/hermes-egress-guard.yml. The Immich status exception exists only
-# when the inventory defines hermes_immich_status_ip; see docs/immich-monitoring.md.
+# when the inventory defines hermes_immich_status_ip; see docs/immich-monitoring.md. The n8n
+# exception (homelab n8n over tailscale serve, port 443) exists only when it defines hermes_n8n_ip.
 table inet hermes_egress
 delete table inet hermes_egress
 
@@ -29,6 +30,9 @@ table inet hermes_egress {
 		meta skuid 1001 ip daddr 192.168.0.1 meta l4proto { tcp, udp } th dport 53 counter accept
 {% if hermes_immich_status_ip is defined %}
 		meta skuid 1001 ip daddr {{ hermes_immich_status_ip }} tcp dport {{ hermes_immich_status_port | default(2284) }} counter accept
+{% endif %}
+{% if hermes_n8n_ip is defined %}
+		meta skuid 1001 ip daddr {{ hermes_n8n_ip }} tcp dport 443 counter accept
 {% endif %}
 		meta skuid 1001 ip daddr @private4 counter reject with icmpx admin-prohibited
 		meta skuid 1001 ip6 daddr @private6 counter reject with icmpx admin-prohibited
