@@ -13,24 +13,49 @@ Resume the [media stack plan](../../docs/media-stack.md). The operator requested
 - Start from the existing proposed allocation. Use the media runbook's available-memory planning target and storage guard; do not relax either without a measured justification and review.
 - Preserve existing workloads, backup retention and management isolation.
 
-## Work completed
-
-Repository review: the media design, application guest provisioning pattern, storage gates and staged automation workload were reviewed. The media Compose definition was not present on the reviewed default branch. Live inventory, current utilisation, SSH access and available NAS capacity are not verified by this review. No infrastructure was changed.
-
 ## Live audit evidence — 2026-12-09
 
-**Phase 1 partially verified.** The media guest remains proposed at 2 vCPU, 3 GiB RAM and 30 GiB of thin-provisioned SSD. The audit produced no basis for approving placement, changing existing allocations or departing from the 7 GiB headroom guideline.
+Keep **2 vCPU, 3 GiB RAM and 30 GiB SSD** as the initial proposal. The measurements support that allocation for the load observed during the week, and the thin-pool guard passes. Placement remains conditional on representative overlap and authenticated NAS verification. The audit made no infrastructure changes and triggered no application workloads.
 
-| Check | Observation |
+### Proxmox inventory and snapshot
+
+- The Windows operator workstation authenticated to Proxmox with its existing key and the independently verified host pin, using `StrictHostKeyChecking=yes`. This supersedes the earlier execution sandbox socket failure. The checkout was on an unrelated branch, so the audit used an isolated worktree at the verified draft PR head. Consolidated site inventory was absent and service-specific inventory and local SSH pins were present.
+- Proxmox VE 9.3.1 reported an i5-12500T with 6 cores and 12 threads. The cluster inventory showed the five running guests below and stopped template 9000, with no containers. The cluster's next-ID check confirmed 150 was available at inspection time. All five running guests had `onboot=1`.
+
+| VM | Workload | vCPU | Configured RAM | Virtual disk |
+| --- | --- | ---: | ---: | ---: |
+| 100 | Development | 4 | 8 GiB | 100 GiB |
+| 101 | Hermes | 4 | 8 GiB | 80 GiB |
+| 120 | Immich | 4 | 8 GiB | 80 GiB |
+| 130 | Paperless and Uptime Kuma | 2 | 4 GiB | 60 GiB |
+| 140 | n8n | 2 | 3 GiB | 40 GiB |
+
+- The guests total 31 GiB configured. The proposed guest would bring this to 34 GiB. Each running guest reported its balloon at the configured maximum, with a virtio balloon device and no configured lower minimum. The installed Proxmox auto-ballooning code skips guests without that minimum. Budget zero automatic balloon reclaim from the existing guests.
+- The host saw 31.0 GiB of RAM with 10.75 GiB available, compared with about 10 GiB in the earlier owner snapshot. The host used 32 KiB of 8 GiB swap. The short `vmstat` sample showed zero swap-in and swap-out, with 97–100% CPU idle. Memory pressure was zero across the 10-, 60- and 300-second windows. I/O pressure was 0.04%, 0.02% and 0.00% across those windows.
+- The non-rotational disk was 476.9 GiB as reported by the OS. The root filesystem had about 77 GiB available. The active 347.90 GiB thin pool was 44.06% data used and 1.87% metadata used. Applying the clone script's `pvesm status` guard to the full 30 GiB requested leaves 164.61 GiB free (47.32%), above the 20% requirement.
+
+### Proxmox Week history
+
+Reviewed the node's Week RRD `AVERAGE` and `MAX` series and the five guests' Week `AVERAGE` series. The data use 30-minute bins. The host had 334 completed average bins with data, spanning roughly seven days through 9 December. Excluded the newest bin from each series to avoid counting a partial interval.
+
+| Host metric | Observation |
 | --- | --- |
-| Operator workstation and inventory | Confirmed operation from the Windows operator workstation. The checkout was clean on an unrelated branch. The consolidated ignored site configuration and application inventory were absent. Existing service-specific inventory and SSH host pins were present. |
-| Proxmox access | Strict SSH to the last documented management address failed before negotiation. The workstation execution sandbox denied outbound sockets. The browser reached the HTTPS endpoint but rejected its certificate chain, so no login or independent host-key verification took place. |
-| QNAP access | QTS reached its sign-in page over the documented private HTTPS route using the workstation's existing name mapping. QTS authentication and QNAP SSH identity verification are outstanding. |
-| Existing Plex | The LAN Plex web app opened under the existing account. The movie and TV library folder dialogs each showed one configured absolute NAS path. Both dialogs were closed without saving. The library paths do not establish NAS free space, export permissions or whether a future downloads and media layout can share a filesystem. |
-| Host metrics and storage | VM inventory and ID availability, actual RAM and reclaimability, swap, pressure, CPU and I/O history, thin-pool data and metadata, and NAS capacity and exports remain unmeasured. |
-| n8n | The [deployment evidence](../../compose/n8n/README.md#deployment-evidence) supersedes the older source-only summary. The dedicated VM was created, staged, enrolled on the private network and added to VM backups. Current running state and representative workflow load still require live verification. |
+| Available RAM | Lowest bin average 11.00 GiB, median 11.57 GiB. No bin average fell below 7 GiB. The API offers average and maximum consolidation, so a short-lived drop below the target could go unobserved. |
+| CPU | Median bin average 0.79%, highest bin average 9.47%, highest recorded `MAX` 23.63%. |
+| Swap and memory pressure | Swap usage peaked at 32 KiB. Recorded memory pressure was zero in both series. The Week data report swap occupancy. Swap traffic was checked separately in the live sample. |
+| I/O | Peak I/O wait was 2.77% in the average series and 8.21% in the maximum series. I/O full pressure reached 13.26% and 47.13% respectively, indicating intermittent stalls worth correlating with normal workload and storage activity. |
 
-Resume from an operator session that can reach the hosts. Verify both SSH fingerprints against the trusted console or existing independently verified records. Use the trusted Proxmox CA or local console, and sign in to QTS with the existing account. Collect the host snapshot and Week view plus representative overlap evidence, then the NAS volume and export evidence. Leave the proposed allocation conditional until those measurements support it. No new secrets were created or need to be retained.
+All five guests had telemetry in the lowest-available-memory bin. Guest CPU averages in that bin ranged from 0.65% to 1.92%. Immich had about 7.77 GiB host-resident memory and the highest individual guest CPU bin average during the week (20.46% of its assigned CPU). Paperless and Uptime Kuma had about 3.73 GiB host-resident memory in the low-memory bin. Development, Hermes and n8n also showed resident memory and some disk activity, with individual weekly CPU bin averages peaking below 1.81% each. The history establishes coexistence under observed load. It cannot identify a simultaneous Immich processing batch, Paperless OCR queue, Hermes job, active development session and migrated n8n execution from resource telemetry alone. The dedicated n8n VM was running. Workflow migration and representative executions remain unverified. [n8n deployment evidence](../../compose/n8n/README.md#deployment-evidence)
+
+At the lowest observed average, a fully used 3 GiB guest would leave roughly 8 GiB before additional host overhead. Keep the existing 7 GiB pre-addition guideline. Correlate naturally occurring workload windows with host available memory, swap activity and pressure at finer resolution before closing the capacity gate. No allocation or hardware change is supported by the audit.
+
+### NAS and Plex
+
+- The existing Plex session showed one configured NAS folder each for movies and TV. Both library dialogs were closed without saving. Preserve both folders and use a separate export for the new tree.
+- Proxmox's active backup mount reported 7.75 TiB total and 4.15 TiB available. This measures the backup mount. The intended media volume still needs its own free-space check.
+- A read-only `showmount -e` query from Proxmox advertised three exports, each limited to one IPv4 client. The query does not report authoritative QTS share permissions, NFSv4-only rules, read/write access or squash settings.
+- The documented private QTS HTTPS route responded with a valid certificate and reached the sign-in page. The NAS LAN SSH route matched a saved pin, but the existing login did not accept unattended key authentication. Authenticated QTS inspection was also blocked because the session could not access the browser. Confirm the NAS identity from the authenticated management view or trusted console, then check the target volume and share rules directly.
+- The design puts downloads and media below one new shared-folder root on a single filesystem, separate from the existing Plex folders. Verify the proposed parent volume and filesystem in QTS, including any quota, snapshot reservation or independent mount that would affect placement. Permission, write and hardlink tests belong to authorised provisioning.
 
 ## Read-only audit procedure
 
@@ -59,21 +84,21 @@ In QNAP Storage & Snapshots and the existing Plex configuration, inspect volume 
 
 ## Phase 1 acceptance
 
-- [ ] Current host identity, VM inventory and running state independently verified.
-- [ ] Current and historical host utilisation reviewed, including available RAM, swap activity and memory pressure.
+- [x] Current host identity, VM inventory and running state independently verified. VM ID 150 was available.
+- [x] Current and historical host utilisation reviewed, including available RAM, swap occupancy and memory pressure. Live swap activity was sampled separately.
 - [ ] Expected headroom during overlapping workloads established; apply the media runbook's initial planning target (at least 7 GiB available at normal peaks before adding a 3 GiB guest).
-- [ ] Physical storage and thin-pool data/metadata usage verified against the existing 20 percent storage guard.
-- [ ] NAS space, intended storage layout and existing Plex library compatibility verified.
-- [ ] Capacity recommendation and any discrepancies recorded; identify any unmeasured workload explicitly.
-- [x] Stopped the partial audit without deployment or allocation changes.
+- [x] Physical storage and thin-pool data/metadata usage verified against the existing 20 percent storage guard.
+- [ ] NAS space and intended storage layout verified through authenticated management. Existing Plex folder mappings and advertised NFS client restrictions were checked.
+- [x] Capacity recommendation, discrepancies and unmeasured workloads recorded.
+- [x] Stayed within the read-only Phase 1 boundary.
 
 ## Validation and privacy
 
-The dated observations above are the verified subset. Leave Phase 1 open until the host and storage gates have evidence. Record a sanitised conclusion here; store raw host output, exact addresses, device identifiers, share names, keys and credentials only in ignored local inventory or the operator's secure storage. Never commit raw diagnostic output or screenshots.
+Live evidence comes from strict SSH, Proxmox inventory, configuration and RRD APIs, host resource commands, a read-only mountd query, verified QTS HTTPS, and the existing Plex session. Store any raw diagnostics, exact addresses, device identifiers, share names, keys and credentials only in ignored local inventory or the operator's secure storage. No new secrets were created or need to be retained.
 
 ## Remaining work
 
-Resume the host and NAS checks from an authorised management session, record the measured results privately, summarise capacity conclusions without site values, and review the phase gate. If results are insufficient, defer provisioning rather than treating an idle snapshot as a guarantee. Phase 2 is the source implementation PR described in the canonical media runbook; it is not part of this audit.
+Use an existing authenticated QTS session or a verified NAS SSH session to confirm the target volume and export rules. Review naturally occurring overlap evidence and record the measured available memory and pressure for that window. Keep PR #17 in draft while either acceptance item remains open. Phase 2 requires separate owner authorisation.
 
 ## Coordination and approval
 
