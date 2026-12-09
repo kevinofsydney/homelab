@@ -2,6 +2,8 @@
 
 **Status (2026-12-03) — design and deployment procedure.** The media Compose stack, VM, export, Plex changes and access policy are pending. The owner requested documentation. Live infrastructure changes require separate approval under [AGENTS.md](../AGENTS.md).
 
+**Phase 1 audit (2026-12-09) — representative overlap pending.** Proxmox's observed Week load and thin-pool guard support retaining the proposed size. VM ID 150 was available when checked. The QNAP audit verified the target ext4 volume, current export restrictions and existing Plex folders. The target volume had 4.15 TiB available, shared with the backup export. A separate shared folder on that filesystem can host both downloads and media. See the [audit evidence and acceptance gate](../agents/handoffs/media-phase-1-audit.md).
+
 ## Design
 
 1. The household requester opens Seerr through private Tailscale HTTPS, signs in with a Plex account that has access to the server, and requests a movie or specific TV seasons. Grant request and auto-approval permissions to that account. Seerr syncs the Plex library to show existing availability.
@@ -22,7 +24,7 @@ See [Seerr service setup](https://docs.seerr.dev/using-seerr/settings/services/)
 
 - Use the [operator access runbook](operator-access.md). From Framework on 2026-12-03 the dev guest matched a saved host key and recognized the operator's key. Interactive authentication needs the local private-key passphrase. The isolated dev guest cannot reach Proxmox management. The physical host was unreachable on TCP 22 and 8006. QNAP HTTPS and SSH were reachable over Tailscale, but the offered SSH host keys did not match Framework's saved keys. The ignored site inventory was absent from that checkout.
 - Use a trusted home-LAN management session or the Dell console to collect host metrics. For remote access, a candidate is an approved Tailscale subnet route to the verified Proxmox management IP only (`/32`). Confirm the router can reach the host and validate its identity. Scope TCP 22 and 8006 to the operator, review any broader grants, and test both permitted and denied access. If needed, add a replacement Framework public key through a trusted Proxmox admin session.
-- Collect a current snapshot and the node's Week view, ideally with n8n running a representative workflow and normal Immich, OCR or coding activity. Check QNAP's data-volume free space in Storage & Snapshots and account for both incomplete downloads and retained media.
+- Review the current snapshot and the node's Week view against naturally occurring n8n, Immich, OCR, Hermes and development activity. Record finer-resolution evidence if 30-minute consolidation obscures short troughs in available RAM. Check QNAP's target data-volume free space in Storage & Snapshots and account for both incomplete downloads and retained media.
 
 ```bash
 free -h
