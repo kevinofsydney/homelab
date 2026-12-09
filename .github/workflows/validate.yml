@@ -76,14 +76,29 @@ jobs:
           fixture="$PWD/.local/media-validation"
           mkdir -p "$fixture/local"/{seerr,radarr,sonarr,prowlarr,qbittorrent}
           mkdir -p "$fixture/nas/data"/{downloads/{incomplete,movies,tv},media/{movies,tv}}
-          sudo chown -R 1000:1000 "$fixture/local" "$fixture/nas"
-          printf 'MEDIA_LOCAL_ROOT=%s/local\nMEDIA_NAS_ROOT=%s/nas\nMEDIA_NAS_SOURCE=fixture.invalid:/validation\nMEDIA_UID=1000\nMEDIA_GID=1000\n' "$fixture" "$fixture" > "$fixture/env"
+          sudo chown 1000:1000 "$fixture/local/seerr"
+          printf 'MEDIA_LOCAL_ROOT=%s/local\nMEDIA_NAS_ROOT=%s/nas\nMEDIA_NAS_SOURCE=fixture.invalid:/validation\nMEDIA_UID=%s\nMEDIA_GID=%s\n' \
+            "$fixture" "$fixture" "$(id -u)" "$(id -g)" > "$fixture/env"
           sudo install -o root -g root -m 0600 "$fixture/env" compose/media/.env
           if sudo bash scripts/deploy-media.sh --check > "$fixture/gate.log" 2>&1; then
             echo 'Mount gate accepted a local directory'
             exit 1
           fi
           grep -q 'Media mount check failed' "$fixture/gate.log"
+          mkdir "$fixture/mock-bin"
+          cat > "$fixture/mock-bin/findmnt" <<'EOF'
+          #!/bin/bash
+          if [[ "$1" == --mountpoint ]]; then
+            printf '%s\n' 'systemd-1 autofs' 'fixture.invalid:/validation nfs4'
+          elif [[ "$3" == -T && "$6" == TARGET && "$4" == */nas/data* ]]; then
+            root="${4%%/nas/*}/nas"
+            printf '%s\n' "$root" "$root"
+          else
+            exec /usr/bin/findmnt "$@"
+          fi
+          EOF
+          chmod +x "$fixture/mock-bin/findmnt"
+          sudo env PATH="$fixture/mock-bin:$PATH" bash scripts/deploy-media.sh --check
           docker compose --project-name media-source-test --env-file "$fixture/env" -f compose/media/compose.yml config --quiet
           docker compose --project-name media-source-test --env-file "$fixture/env" -f compose/media/compose.yml up -d --wait --wait-timeout 180
       - name: Remove isolated media test containers
