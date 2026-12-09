@@ -40,7 +40,7 @@ Reviewed the node's Week RRD `AVERAGE` and `MAX` series and the five guests' Wee
 
 | Host metric | Observation |
 | --- | --- |
-| Available RAM | Lowest bin average 11.00 GiB, median 11.57 GiB. No bin average fell below 7 GiB. The API offers average and maximum consolidation, so a short-lived drop below the target could go unobserved. |
+| Available RAM | Lowest Week bin average 11.00 GiB, median 11.57 GiB. A follow-up Day query found a lowest average of 11.02 GiB across 1,439 completed one-minute bins. No observed bin average fell below 7 GiB. The API offers average and maximum consolidation, so a short-lived drop below the target could go unobserved. |
 | CPU | Median bin average 0.79%, highest bin average 9.47%, highest recorded `MAX` 23.63%. |
 | Swap and memory pressure | Swap usage peaked at 32 KiB. Recorded memory pressure was zero in both series. The Week data report swap occupancy. Swap traffic was checked separately in the live sample. |
 | I/O | Peak I/O wait was 2.77% in the average series and 8.21% in the maximum series. I/O full pressure reached 13.26% and 47.13% respectively. The highest-average I/O wait bin also contained a successful 16-minute VM backup. This establishes overlap in time. The data cannot isolate how much of the I/O pressure came from the backup. |

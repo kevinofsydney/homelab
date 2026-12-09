@@ -1,0 +1,20 @@
+[Unit]
+Description=Start the private media stack after verifying the QNAP mount
+Wants=network-online.target
+Requires=docker.service
+PartOf=docker.service
+After=network-online.target docker.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/bash /opt/homelab/scripts/deploy-media.sh --apply
+ExecStop=/usr/bin/bash /opt/homelab/scripts/deploy-media.sh --stop
+TimeoutStartSec=360
+TimeoutStopSec=120
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target
