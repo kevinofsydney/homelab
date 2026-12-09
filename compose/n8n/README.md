@@ -76,4 +76,6 @@ Record dated evidence for each step here and in [`agents/context.md`](../../agen
 
 **2026-11-24 (later):** step 5, partly done. The owner approved the Tailscale login; the VM is on the tailnet as `n8n`, owned by the owner and untagged. `.env` now holds its MagicDNS name. `tailscale serve --bg --https=443 http://127.0.0.1:5678` is active (tailnet only). From Titan, a request pinned to the VM's tailnet address returned 502, as expected while n8n is stopped. Name lookup on Titan fails because of the open MagicDNS issue (todo 12), so use a hosts-file entry there. Still open in step 5: tagging, the tailnet grant for Hermes, and the NAS export.
 
+**2026-12-09:** a read-only check over pinned SSH confirmed the VM and Docker were running. The n8n Compose service had no running or stopped container, the loopback health endpoint refused the connection, and the private HTTPS health endpoint returned HTTP 502.
+
 **Not yet verified:** firewall and service behaviour after a reboot, n8n start and owner setup, backups, restore, the relay end to end, and every later step.

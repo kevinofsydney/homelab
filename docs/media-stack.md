@@ -2,7 +2,7 @@
 
 **Status (2026-12-03) — design and deployment procedure.** The media Compose stack, VM, export, Plex changes and access policy are pending. The owner requested documentation. Live infrastructure changes require separate approval under [AGENTS.md](../AGENTS.md).
 
-**Phase 1 audit (2026-12-09) — partial.** Proxmox's observed Week load and thin-pool guard support retaining the proposed size. VM ID 150 was available when checked, and the existing Plex folder mappings were verified. Representative peak overlap and authenticated NAS volume and export verification remain open. See the [audit evidence and acceptance gate](../agents/handoffs/media-phase-1-audit.md).
+**Phase 1 audit (2026-12-09) — representative overlap pending.** Proxmox's observed Week load and thin-pool guard support retaining the proposed size. VM ID 150 was available when checked. The QNAP audit verified the target ext4 volume, current export restrictions and existing Plex folders. The target volume had 4.15 TiB available, shared with the backup export. A separate shared folder on that filesystem can host both downloads and media. See the [audit evidence and acceptance gate](../agents/handoffs/media-phase-1-audit.md).
 
 ## Design
 

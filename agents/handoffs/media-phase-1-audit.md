@@ -15,7 +15,7 @@ Resume the [media stack plan](../../docs/media-stack.md). The operator requested
 
 ## Live audit evidence — 2026-12-09
 
-Keep **2 vCPU, 3 GiB RAM and 30 GiB SSD** as the initial proposal. The measurements support that allocation for the load observed during the week, and the thin-pool guard passes. Placement remains conditional on representative overlap and authenticated NAS verification. The audit made no infrastructure changes and triggered no application workloads.
+Keep **2 vCPU, 3 GiB RAM and 30 GiB SSD** as the initial proposal. The measurements support that allocation for the load observed during the week. The thin-pool guard and NAS layout checks passed. Placement remains conditional on representative workload overlap. The audit made no infrastructure changes and triggered no application workloads.
 
 ### Proxmox inventory and snapshot
 
@@ -47,17 +47,17 @@ Reviewed the node's Week RRD `AVERAGE` and `MAX` series and the five guests' Wee
 
 All five guests had telemetry in the lowest-available-memory bin. Guest CPU averages in that bin ranged from 0.65% to 1.92%. Immich had about 7.77 GiB host-resident memory and the highest individual guest CPU bin average during the week (20.46% of its assigned CPU). Paperless and Uptime Kuma had about 3.73 GiB host-resident memory in the low-memory bin. Development, Hermes and n8n also showed resident memory and some disk activity, with individual weekly CPU bin averages peaking below 1.81% each. The history establishes coexistence under observed load. It cannot identify a simultaneous Immich processing batch, Paperless OCR queue, Hermes job, active development session and migrated n8n execution from resource telemetry alone.
 
-The n8n VM was running. The private HTTPS health endpoint returned HTTP 502 with a valid certificate, and a request to the guest's loopback health endpoint through pinned SSH received connection refused. The app was unavailable during the sample. Workflow migration and representative executions remain unverified. [n8n deployment evidence](../../compose/n8n/README.md#deployment-evidence)
+The n8n VM and Docker were running. A read-only Docker inventory found zero n8n Compose service containers, including stopped containers. The private HTTPS health endpoint returned HTTP 502 with a valid certificate, and a request to the guest's loopback health endpoint through pinned SSH received connection refused. The app could supply no representative execution during the sample. Workflow migration remains unverified. [n8n deployment evidence](../../compose/n8n/README.md#deployment-evidence)
 
 At the lowest observed average, a fully used 3 GiB guest would leave roughly 8 GiB before additional host overhead. Keep the existing 7 GiB pre-addition guideline. Correlate naturally occurring workload windows with host available memory, swap activity and pressure at finer resolution before closing the capacity gate. No allocation or hardware change is supported by the audit.
 
 ### NAS and Plex
 
-- The existing Plex session showed one configured NAS folder each for movies and TV. Both library dialogs were closed without saving. Preserve both folders and use a separate export for the new tree.
-- Proxmox's active backup mount reported 7.75 TiB total and 4.15 TiB available. This measures the backup mount. The intended media volume still needs its own free-space check.
-- A read-only `showmount -e` query from Proxmox advertised three exports, each limited to one IPv4 client. The query does not report authoritative QTS share permissions, NFSv4-only rules, read/write access or squash settings.
-- The documented private QTS HTTPS route responded with a valid certificate and reached the sign-in page. The NAS LAN SSH route matched a saved pin, but the existing login did not accept unattended key authentication. Authenticated QTS inspection was also blocked because the session could not access the browser. Confirm the NAS identity from the authenticated management view or trusted console, then check the target volume and share rules directly.
-- The design puts downloads and media below one new shared-folder root on a single filesystem, separate from the existing Plex folders. Verify the proposed parent volume and filesystem in QTS, including any quota, snapshot reservation or independent mount that would affect placement. Permission, write and hardlink tests belong to authorised provisioning.
+- The operator workstation authenticated to the NAS over its LAN SSH route using a second existing operator key and the saved host pin with `StrictHostKeyChecking=yes`. QTS reported version 5.2.11. The documented private QTS HTTPS route also returned a valid certificate.
+- The movie and TV library dialogs each showed one configured folder and were closed without saving. A read-only Plex metadata query on the NAS confirmed both configured roots exist, are under the existing media share and have the same filesystem device as the volume root.
+- NAS-side filesystem inspection measured **7.75 TiB total and 4.15 TiB available** on the target ext4 volume. The active Proxmox backup export was independently mapped to the same filesystem by device number, so backup and media growth draw from that same free space.
+- Proxmox's `showmount -e` query advertised three exports, each limited to one IPv4 client. The NAS active NFS table showed six ordinary read/write entries, each restricted to a single IPv4 client. Four applied root squash and two disabled it. The NFSv4 pseudoroot was separately advertised as read-only for any client with no root squash. Preserve the current exports. Use a single-client rule with root squash for the new share.
+- A separate shared folder at the target volume root can hold both downloads and media under one export, alongside the existing media share. The Plex roots can stay in place. Provisioning still needs to verify the final mount, service identities, permissions and hardlinks before adding the new library folders.
 
 ## Read-only audit procedure
 
@@ -90,17 +90,17 @@ In QNAP Storage & Snapshots and the existing Plex configuration, inspect volume 
 - [x] Current and historical host utilisation reviewed, including available RAM, swap occupancy and memory pressure. Live swap activity was sampled separately.
 - [ ] Expected headroom during overlapping workloads established; apply the media runbook's initial planning target (at least 7 GiB available at normal peaks before adding a 3 GiB guest).
 - [x] Physical storage and thin-pool data/metadata usage verified against the existing 20 percent storage guard.
-- [ ] NAS space and intended storage layout verified through authenticated management. Existing Plex folder mappings and advertised NFS client restrictions were checked.
+- [x] NAS identity, target-volume free space, existing export rules and same-filesystem placement verified through authenticated management. Existing Plex folder mappings were preserved.
 - [x] Capacity recommendation, discrepancies and unmeasured workloads recorded.
 - [x] Stayed within the read-only Phase 1 boundary.
 
 ## Validation and privacy
 
-Live evidence comes from strict SSH, Proxmox inventory, configuration and RRD APIs, host resource commands, a read-only mountd query, verified QTS HTTPS, and the existing Plex session. Store any raw diagnostics, exact addresses, device identifiers, share names, keys and credentials only in ignored local inventory or the operator's secure storage. No new secrets were created or need to be retained.
+Live evidence comes from strict SSH, Proxmox inventory, configuration and RRD APIs, host resource commands, mountd and the NAS active export table, NAS mount and filesystem inspection, a read-only Plex metadata query, and the existing Plex session. Store any raw diagnostics, exact addresses, device identifiers, share names, keys and credentials only in ignored local inventory or the operator's secure storage. No new secrets were created or need to be retained.
 
 ## Remaining work
 
-Use an existing authenticated QTS session or a verified NAS SSH session to confirm the target volume and export rules. Review naturally occurring overlap evidence and record the measured available memory and pressure for that window. Keep PR #17 in draft while either acceptance item remains open. Phase 2 requires separate owner authorisation.
+Review naturally occurring overlap evidence and record the measured available memory and pressure for that window. A representative migrated n8n execution remains unobserved while its app is staged. Keep PR #17 in draft while the capacity acceptance item remains open. Phase 2 requires separate owner authorisation.
 
 ## Coordination and approval
 
