@@ -15,8 +15,8 @@
 | Container | Pinned image digest, all capabilities dropped, `no-new-privileges`, environment access from nodes blocked, shell and file nodes excluded, community packages off, 14-day execution pruning, health check, `restart: unless-stopped`. The relay reuses the same image read-only with a 128 MiB limit. |
 | Data | SQLite on the VM's SSD (`/srv/n8n/data`). Load is about 4,000 executions a month, far below where n8n recommends PostgreSQL. |
 | Secrets | The bot token and relay secret are files in `/opt/homelab/n8n/secrets` (UID 1000, mode 0400), passed as Compose secrets. The n8n encryption key is generated on first start in `/srv/n8n/data/config`. **The owner copies it to a password manager that day.** Service credentials are entered by the owner in the n8n UI only. |
-| Backups | `backup-n8n.sh` runs nightly once its timer is enabled. It takes an online SQLite snapshot, runs n8n's workflow export and its encrypted-credential export, and writes checksums to the dedicated QNAP backup export. The encryption key is **never** copied there, so a reader of the share cannot decrypt credentials. The 3-day Proxmox VM backups remain a second layer. |
-| Monitoring | Uptime Kuma checks `/healthz` over the tailnet. The health-sweep workflow also pings an external heartbeat service (outbound), so a full homelab outage still alerts the owner. |
+| Backups | `backup-n8n.sh` runs nightly once its timer is enabled. It takes an online SQLite snapshot, runs n8n's workflow export and its encrypted-credential export, and writes checksums to the dedicated QNAP share `n8n-backups` (NFS, this VM only). `prune-n8n-backups.sh` then keeps the 14 newest backups plus 8 weekly ones. A backup is about 1 MB compressed without execution history, about 9 MB with it, so retention holds well under 1 GB. An optional healthchecks.io check (`/etc/homelab/n8n-backup-healthcheck-url`) reports start, success or the exit code. |
+| Monitoring | Uptime Kuma checks `/healthz` over the tailnet. `n8n-heartbeat.timer` on this VM pings an external healthchecks.io check every 5 minutes while `/healthz` answers, and its `/fail` URL when it doesn't, so a full homelab or internet outage still alerts the owner. The ping URL is a systemd credential from `/etc/homelab/n8n-heartbeat-url` (root, 0600), never in the repo. |
 
 ### Resource estimate
 
@@ -44,7 +44,7 @@ The agent prepares source changes as PRs. The owner runs or approves everything 
 - Router: replace the Telegram Trigger with a Webhook node (POST, the `.env` path, header-auth credential for `x-relay-secret`), followed by a step that outputs the request body. The relay already filters senders, but keep the router's own owner check.
 - Replace the single community Supadata node with an HTTP Request node, so community packages can stay disabled.
 - Workflows that call n8n's own API or MCP use `http://localhost:5678` from inside the container. Execution links sent to Telegram use the Tailscale editor address.
-- The health sweep pings the external heartbeat URL, which is stored as a credential, not in workflow code.
+- The external heartbeat runs on the VM (`n8n-heartbeat.timer`), not in a workflow, so it needs no credential in n8n.
 
 ## Recovery and upgrades
 

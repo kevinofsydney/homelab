@@ -6,6 +6,18 @@
       - "'REPLACE' not in qnap_backup_export"
       - qnap_backup_export.startswith('/')
       - qnap_backup_mountpoint == '/mnt/qnap-backups'
+- name: Install the NFS client
+  ansible.builtin.apt:
+    name: nfs-common
+    state: present
+# NFSv4 needs neither; the package enables them and they listen on the network.
+- name: Disable NFSv3 helper services
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: false
+    state: stopped
+  loop: [rpcbind.socket, rpcbind.service, rpc-statd.service]
+  when: not ansible_check_mode
 - name: Create backup mountpoint
   ansible.builtin.file:
     path: "{{ qnap_backup_mountpoint }}"
