@@ -76,7 +76,7 @@ jobs:
           fixture="$PWD/.local/media-validation"
           mkdir -p "$fixture/local"/{seerr,radarr,sonarr,prowlarr,qbittorrent}
           mkdir -p "$fixture/nas/data"/{downloads/{incomplete,movies,tv},media/{movies,tv}}
-          sudo chown -R 1000:1000 "$fixture"
+          sudo chown -R 1000:1000 "$fixture/local" "$fixture/nas"
           printf 'MEDIA_LOCAL_ROOT=%s/local\nMEDIA_NAS_ROOT=%s/nas\nMEDIA_NAS_SOURCE=fixture.invalid:/validation\nMEDIA_UID=1000\nMEDIA_GID=1000\n' "$fixture" "$fixture" > "$fixture/env"
           sudo install -o root -g root -m 0600 "$fixture/env" compose/media/.env
           if sudo bash scripts/deploy-media.sh --check > "$fixture/gate.log" 2>&1; then
