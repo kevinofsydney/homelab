@@ -60,7 +60,7 @@ fi
 for subdir in data data/downloads data/downloads/incomplete data/downloads/movies data/downloads/tv data/media data/media/movies data/media/tv; do
   path="$MEDIA_NAS_ROOT/$subdir"
   if [[ ! -d "$path" || "$(realpath -e -- "$path")" != "$path" ||
-        "$(findmnt -n -r -T "$path" -o TARGET)" != "$MEDIA_NAS_ROOT" ]]; then
+        "$(findmnt -n -r -T "$path" -o TARGET | tail -n 1)" != "$MEDIA_NAS_ROOT" ]]; then
     echo 'A required media directory is absent, redirected or on a separate mount.' >&2
     exit 1
   fi

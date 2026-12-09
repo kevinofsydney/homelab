@@ -84,6 +84,20 @@ jobs:
             exit 1
           fi
           grep -q 'Media mount check failed' "$fixture/gate.log"
+          mkdir "$fixture/mock-bin"
+          cat > "$fixture/mock-bin/findmnt" <<'EOF'
+          #!/bin/bash
+          if [[ "$1" == --mountpoint ]]; then
+            printf '%s\n' 'systemd-1 autofs' 'fixture.invalid:/validation nfs4'
+          elif [[ "$3" == -T && "$6" == TARGET && "$4" == */nas/data* ]]; then
+            root="${4%%/nas/*}/nas"
+            printf '%s\n' "$root" "$root"
+          else
+            exec /usr/bin/findmnt "$@"
+          fi
+          EOF
+          chmod +x "$fixture/mock-bin/findmnt"
+          sudo env PATH="$fixture/mock-bin:$PATH" bash scripts/deploy-media.sh --check
           docker compose --project-name media-source-test --env-file "$fixture/env" -f compose/media/compose.yml config --quiet
           docker compose --project-name media-source-test --env-file "$fixture/env" -f compose/media/compose.yml up -d --wait --wait-timeout 180
       - name: Remove isolated media test containers
