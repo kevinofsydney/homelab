@@ -26,6 +26,8 @@ The owner authorized automatic PR merging for this project on 2026-10-27: "you c
 
 ## Next useful work
 
+2026-12-09: VM 150 was provisioned and verified at 2 vCPU, 3 GiB RAM and 30 GiB SSD. The VM firewall permits the required QNAP NFS and Plex endpoints and blocks NAS and hypervisor management. The reviewed Compose source and all five pinned images are staged. QTS administrator sign-in and Tailnet enrolment remain open, and the media service remains disabled pending the exact mount. [Media guest provisioning handoff](handoffs/media-vm-stage.md)
+
 2026-12-09: prepared the [media Compose source](../compose/media/README.md) with pinned images, qBittorrent as the initial downloader, loopback-only web ports and an exact-NFS startup gate. The owner directed staged implementation after reviewing the capacity findings. Approved content sources and household access configuration remain open.
 
 2026-12-09: the [media Phase 1 handoff](handoffs/media-phase-1-audit.md) records pinned Proxmox and QNAP SSH, five running guests, available VM ID 150, and no automatic balloon reclaim from the existing guests. The measured week supports keeping the proposal at 2 vCPU, 3 GiB RAM and 30 GiB SSD. The thin-pool guard, NAS volume and export checks, and existing Plex folder checks passed. The target ext4 volume and backup export share 4.15 TiB available. Representative workload overlap remains unverified. VM 140 and Docker were running with no n8n Compose service container. No infrastructure changed.
