@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily update check, after the night's automatic updates
+
+[Timer]
+# Guests update at 02:30-03:00 and the host at 03:30 (Australia/Sydney); check well after both.
+OnCalendar=*-*-* 09:30 Australia/Sydney
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

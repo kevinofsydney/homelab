@@ -1,0 +1,10 @@
+[Unit]
+Description=Check the Proxmox host and VMs for out-of-date critical software
+After=network-online.target pve-cluster.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/update-watch
+Nice=10
+TimeoutStartSec=20min
