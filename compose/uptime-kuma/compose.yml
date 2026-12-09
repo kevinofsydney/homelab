@@ -5,6 +5,10 @@ services:
     restart: "no"
     ports:
       - "${KUMA_BIND_IP:?Set Tailscale IPv4}:${KUMA_PORT:-3001}:3001"
+    # The VM has no MagicDNS, so map the n8n tailnet name for the n8n monitor; the HTTPS
+    # certificate still matches the name. Unset, it maps a reserved name to loopback (no effect).
+    extra_hosts:
+      - "${KUMA_N8N_HOST:-n8n.invalid}:${KUMA_N8N_IP:-127.0.0.1}"
     volumes:
       - type: bind
         source: ${KUMA_DATA_ROOT:?Set SSD data root}
