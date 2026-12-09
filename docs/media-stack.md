@@ -1,6 +1,6 @@
 # Plex media requests and automation
 
-**Status (2026-12-09) — guest staged.** VM 150 is running with 2 vCPU, 3 GiB RAM and a 30 GiB SSD disk. The [Compose stack](../compose/media/README.md) and pinned images are staged on the guest. The service remains disabled pending the dedicated QNAP export and exact mount. Private Tailnet enrolment also remains pending. See the [provisioning handoff](../agents/handoffs/media-vm-stage.md).
+**Status (2026-12-09) — applications running privately.** VM 150 runs the [Compose stack](../compose/media/README.md) on the verified dedicated QNAP export. The VM is enrolled in the Tailnet with inbound access shielded. The owner can reach setup through a loopback SSH tunnel. Plex sign-in, request integrations, approved sources and household access are pending. See the [provisioning and startup handoff](../agents/handoffs/media-vm-stage.md).
 
 **Phase 1 audit (2026-12-09).** Proxmox's observed Week load and thin-pool guard support the initial sizing. The n8n VM's future workflow load remains unmeasured. VM ID 150 was available when checked. The QNAP audit verified the target ext4 volume, current export restrictions and existing Plex folders. The target volume had 4.15 TiB available, shared with the backup export. A separate shared folder on that filesystem can host both downloads and media. See the [audit evidence](../agents/handoffs/media-phase-1-audit.md).
 
