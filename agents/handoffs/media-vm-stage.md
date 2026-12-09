@@ -1,6 +1,6 @@
 # Media guest provisioning
 
-Updated: 2026-12-09. The owner directed implementation to proceed after reviewing the [Phase 1 findings](media-phase-1-audit.md). The audit and source PRs merged after successful checks on their exact heads. [Audit PR #17](https://github.com/kevinofsydney/homelab/pull/17) · [Source PR #18](https://github.com/kevinofsydney/homelab/pull/18)
+Updated: 2026-12-10. The owner directed implementation to proceed after reviewing the [Phase 1 findings](media-phase-1-audit.md). The audit and source PRs merged after successful checks on their exact heads. [Audit PR #17](https://github.com/kevinofsydney/homelab/pull/17) · [Source PR #18](https://github.com/kevinofsydney/homelab/pull/18)
 
 ## Deployed and verified
 
@@ -29,5 +29,16 @@ Updated: 2026-12-09. The owner directed implementation to proceed after reviewin
 - The owner confirmed the router reservation and the guest kept its address through reboot. The first reboot exposed a double-layer automount check failure. After applying the fix in [PR #22](https://github.com/kevinofsydney/homelab/pull/22), a second reboot mounted the intended NFSv4.0 export and started all five healthy containers. Proxmox VM autostart is enabled.
 - The guest's effective inbound Tailnet rules selected only the owner's devices when HTTPS was enabled. Tailscale Serve publishes only the Seerr HTTPS endpoint. A direct request pinned to the Tailnet address returned HTTP 200 with a valid certificate after reboot. The operator workstation's ordinary Windows DNS still fails to resolve the new MagicDNS name.
 - The media guest is included in the existing Proxmox backup job. Existing membership, storage, timing and retention were preserved. A scheduled media VM backup or restore has yet to be observed. The mounted media remains on the NAS and is outside the VM disk backup.
+
+## Application state check (2026-12-10)
+
+Read-only check from the guest of each app's configuration and API. No settings were changed.
+
+- Radarr, Sonarr and Prowlarr have `AuthenticationMethod` set to `None`. Each shows the first-launch "Authentication Required" dialog. The owner must set a Forms login on each one before any other admin work. Item 1 of the [owner setup checklist](../../compose/media/README.md#owner-setup-checklist) covers this.
+- Radarr and Sonarr: their library roots are accessible, and qBittorrent is enabled with the `movies` and `tv` categories. Both apps have the default quality profiles and no indexers. Their only health warnings are the two "no indexers" messages for RSS sync and automatic search.
+- Prowlarr has Radarr and Sonarr as applications and no indexers or download clients.
+- qBittorrent: the default save path is `/data/downloads` and the incomplete path `/data/downloads/incomplete` is enabled. The `movies` and `tv` categories save to their NAS folders. A Web UI password is set and router port forwarding is disabled.
+- Seerr automatic search remains disabled pending sources.
+- An owner-reported "connection refused" on the admin UIs came from a workstation tunnel that forwarded only Seerr's port. The containers were healthy. The README now documents a single tunnel that forwards all five ports.
 
 Keep machine addresses, the real NAS export values, host keys and authentication information out of Git. Existing local pin and address files are in ignored operator workspace storage. No new secrets need to be recorded.
