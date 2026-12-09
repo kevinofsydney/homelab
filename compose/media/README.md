@@ -21,6 +21,29 @@ The LinuxServer.io images use the configured non-root identity and a per-contain
 3. Create a root-owned `compose/media/.env` with mode `0600` from `.env.example` on the guest. Run `sudo bash scripts/deploy-media.sh --check`. It checks the exact mount, rejects redirected paths and nested mounts, tests access as the numeric media identity, and renders Compose.
 4. Install `systemd/homelab-media.service` for the checkout at `/opt/homelab` and enable it when deployment is approved. Start the unit to use the same gate. Compose has container restart disabled so it cannot auto-start against a missing mount. Verify the service, health checks and private ports.
 
+## Admin access from the operator workstation
+
+Every web port binds to guest loopback, so a tunnel reaches only the ports it forwards. A tunnel that forwards only Seerr's port leaves the other admin UIs refusing connections on the workstation while their containers stay healthy. To reach all five from one tunnel, run this from the repository folder in PowerShell. It reads the guest address and pinned host key from the ignored operator workspace. Keep the window open while you use the UIs.
+
+```powershell
+$g = (Get-Content -LiteralPath .local/media-guest-address -Raw).Trim()
+$k = (Resolve-Path .local/media-guest-known_hosts).Path
+ssh.exe -N -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o "UserKnownHostsFile=$k" -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -L 127.0.0.1:5055:127.0.0.1:5055 -L 127.0.0.1:7878:127.0.0.1:7878 -L 127.0.0.1:8989:127.0.0.1:8989 -L 127.0.0.1:9696:127.0.0.1:9696 -L 127.0.0.1:8080:127.0.0.1:8080 "devops@$g"
+```
+
+Then open `http://127.0.0.1:<port>` using the port table above. `ExitOnForwardFailure` stops the tunnel if any of these ports is already in use on the workstation. Close the other tunnel first.
+
+## Owner setup checklist
+
+Do these in order. Steps 3 and 5 depend on sources the owner has approved.
+
+1. **Admin logins.** Radarr, Sonarr and Prowlarr first open with an "Authentication Required" dialog. Set Authentication Method to Forms (Login Page) and Authentication Required to Enabled, and choose a strong username and password. Leave Allowed Hosts empty. Keep the credentials in the owner's password manager.
+2. **qBittorrent.** The Web UI password was set during startup and is stored in a root-only file on the guest. Confirm that UPnP/NAT-PMP is still disabled under Options → Connection.
+3. **Sources.** In Prowlarr, add each approved indexer, then test and save it. Click Settings → Apps → Sync App Indexers. Confirm the indexers appear in Radarr and Sonarr under Settings → Indexers, and confirm that the "no indexers" health warnings clear.
+4. **Quality.** Keep the `HD-1080p` profile, which is the Seerr default, or change both the app profile and the Seerr service default together.
+5. **Automatic search.** In Seerr, open Settings → Services. For both the Radarr and Sonarr entries, enable automatic search, then save.
+6. **Acceptance.** Request one authorised movie and one TV season. Follow each through the app queue, qBittorrent, completed-download import and `/data/media`. Then add the new NAS folders to the existing Plex libraries and keep the current folders. Finally, confirm playback and Seerr's Available status. See the [runbook](../../docs/media-stack.md).
+
 ## Application configuration
 
 - Set the qBittorrent Web UI password on first launch and keep its authentication enabled. Set complete paths to `/data/downloads/movies` and `/data/downloads/tv` using matching categories and set `/data/downloads/incomplete` for incomplete files. Keep incoming peer ports unpublished and disable automatic router port mapping.
