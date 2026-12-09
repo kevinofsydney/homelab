@@ -64,9 +64,11 @@ for subdir in data data/downloads data/downloads/incomplete data/downloads/movie
     echo 'A required media directory is absent, redirected or on a separate mount.' >&2
     exit 1
   fi
-  setpriv --reuid "$MEDIA_UID" --regid "$MEDIA_GID" --clear-groups test -r "$path"
-  setpriv --reuid "$MEDIA_UID" --regid "$MEDIA_GID" --clear-groups test -w "$path"
-  setpriv --reuid "$MEDIA_UID" --regid "$MEDIA_GID" --clear-groups test -x "$path"
+  if ! setpriv --reuid "$MEDIA_UID" --regid "$MEDIA_GID" --clear-groups \
+    sh -c '[ -r "$1" ] && [ -w "$1" ] && [ -x "$1" ]' media "$path"; then
+    echo "Media identity cannot access required NAS directory: $subdir" >&2
+    exit 1
+  fi
 done
 
 for service in seerr radarr sonarr prowlarr qbittorrent; do
