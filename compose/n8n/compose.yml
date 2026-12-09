@@ -17,10 +17,10 @@ x-hardening: &hardening
 services:
   n8n:
     <<: *hardening
-    # n8n stable release 2.48.8 (multi-arch index digest), pinned 2026-11-24. The cloud instance
-    # runs 2.49.5 on the beta track: before cutover, move to the first stable 2.49.x or later so
-    # imported workflows never use node versions this image lacks (README, step 3).
-    image: docker.io/n8nio/n8n:2.48.8@sha256:e0df076a41076127d5f765e05acb8ba746bddff86442a92269c0f5a7219a7e4b
+    # n8n 2.50.8 (multi-arch index digest), pinned 2026-12-09: the newest 2.x release, the same
+    # line as the cloud instance (2.50.5), so imported workflows never use node versions this
+    # image lacks. Moving to v3 is a separate upgrade (README, step 3).
+    image: docker.io/n8nio/n8n:2.50.8@sha256:ee7b3e874b0e178087d9533c72b07d5d96faa8ebd0cb920f762ad9d75dcbbd08
     # Loopback only: reached through `tailscale serve` or an SSH tunnel, never the LAN.
     ports:
       - "127.0.0.1:5678:5678"
@@ -63,7 +63,7 @@ services:
   telegram-relay:
     <<: *hardening
     # Same pinned image, used only for its Node runtime; no extra image to review.
-    image: docker.io/n8nio/n8n:2.48.8@sha256:e0df076a41076127d5f765e05acb8ba746bddff86442a92269c0f5a7219a7e4b
+    image: docker.io/n8nio/n8n:2.50.8@sha256:ee7b3e874b0e178087d9533c72b07d5d96faa8ebd0cb920f762ad9d75dcbbd08
     entrypoint: ["node", "/relay/telegram-relay.mjs"]
     read_only: true
     environment:
