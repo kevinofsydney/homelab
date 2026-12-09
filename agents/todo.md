@@ -1,6 +1,6 @@
 # Open work
 
-Last updated: 2026-10-28. This is the actionable list for any agent picking up the project. It records what is left, why it matters, what evidence closes it and which approval is still missing. State, evidence and history live in [shared context](context.md); service plans live in [the roadmap](../docs/roadmap.md).
+Last updated: 2026-12-09. This is the actionable list for any agent picking up the project. It records what is left, why it matters, what evidence closes it and which approval is still missing. State, evidence and history live in [shared context](context.md); service plans live in [the roadmap](../docs/roadmap.md).
 
 Rules for maintaining this file:
 
@@ -22,7 +22,8 @@ Rules for maintaining this file:
 | 16 | Delete VM 101 snapshot `pre-hermes-sudo-20261028` | It is the rollback point for the sudo change; a lingering snapshot grows and pins old disk state | Yes, owner decides when | 2 min | Keep until Hermes self-administration has run cleanly for a few days |
 | 17 | Owner-side Telegram check of `/repo` and `/sysupgrade` | Both were verified through `getMyCommands` and `hermes chat -q`, not by tapping in Telegram | No | 5 min | Not started |
 | 18 | Finish Immich monitoring: Kuma alerts and remaining checks | No alert exists for an Immich outage yet; Hermes triage itself is deployed | Owner actions in Kuma and Immich; stopping a container needs approval | ~20 min | Status path, tailnet grant and `/immich` deployed 2026-11-02; Kuma monitors, the optional queue key and acceptance checks 6 and 7 remain. See [Immich monitoring](../docs/immich-monitoring.md) |
-| 19 | Self-host n8n on a dedicated VM | The cloud plan's execution cap limits the scheduled workflows; moving keeps them running at no extra cost | Yes: VM, firewall, tailnet policy, NAS export, credentials and start each need approval | 1-2 weeks elapsed, about 4 h of owner time | Source prepared 2026-11-24; nothing deployed. Steps in [the n8n plan](../compose/n8n/README.md) |
+| 19 | Self-host n8n on a dedicated VM | The cloud plan's execution cap limits the scheduled workflows; moving keeps them running at no extra cost | Yes: VM, firewall, tailnet policy, NAS export, credentials and start each need approval | 1-2 weeks elapsed, about 4 h of owner time | VM staged and enrolled on the private network. Workflow migration still unverified. See [deployment evidence](../compose/n8n/README.md#deployment-evidence) |
+| 20 | Finish the media Phase 1 infrastructure audit | Size the proposed media guest against host peaks and verify the NAS layout | Read-only audit authorised. Phase 2 requires separate authorisation | Depends on trusted access and representative load | Plex folder checks passed. Proxmox capacity and QNAP exports remain open. See [audit handoff](handoffs/media-phase-1-audit.md) |
 
 ## Detail
 
@@ -89,6 +90,10 @@ Restored `sandbox_mode = "workspace-write"` while preserving `approval_policy = 
 ### 19. Self-hosted n8n
 
 Closes when the cloud workflows run on the homelab VM, a restore from the QNAP backup has been tested with the saved encryption key, and both the Uptime Kuma monitor and the external heartbeat have been shown to alert. Each live step in [the n8n plan](../compose/n8n/README.md) needs the owner's approval. The workflow-side changes (router webhook, Supadata HTTP node, internal API URLs) belong to the workflow repository.
+
+### 20. Media Phase 1 infrastructure audit
+
+Closes when trusted host and NAS access, current inventory, representative resource headroom, thin-pool capacity and NAS export compatibility are verified and recorded in the [audit handoff](handoffs/media-phase-1-audit.md). Preserve existing library folders and keep Phase 2 pending owner authorisation.
 
 ## Closed
 

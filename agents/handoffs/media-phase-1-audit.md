@@ -1,7 +1,7 @@
 # Task: Media stack phase 1 — capacity and storage audit
 
 Updated: 2026-12-09
-Status: awaiting live audit; no deployment approval inferred
+Status: partial live audit; Phase 1 acceptance pending
 Branch: `docs/media-phase-1-audit`
 
 ## Scope and decisions
@@ -16,6 +16,21 @@ Resume the [media stack plan](../../docs/media-stack.md). The operator requested
 ## Work completed
 
 Repository review: the media design, application guest provisioning pattern, storage gates and staged automation workload were reviewed. The media Compose definition was not present on the reviewed default branch. Live inventory, current utilisation, SSH access and available NAS capacity are not verified by this review. No infrastructure was changed.
+
+## Live audit evidence — 2026-12-09
+
+**Phase 1 partially verified.** The media guest remains proposed at 2 vCPU, 3 GiB RAM and 30 GiB of thin-provisioned SSD. The audit produced no basis for approving placement, changing existing allocations or departing from the 7 GiB headroom guideline.
+
+| Check | Observation |
+| --- | --- |
+| Operator workstation and inventory | Confirmed operation from the Windows operator workstation. The checkout was clean on an unrelated branch. The consolidated ignored site configuration and application inventory were absent. Existing service-specific inventory and SSH host pins were present. |
+| Proxmox access | Strict SSH to the last documented management address failed before negotiation. The workstation execution sandbox denied outbound sockets. The browser reached the HTTPS endpoint but rejected its certificate chain, so no login or independent host-key verification took place. |
+| QNAP access | QTS reached its sign-in page over the documented private HTTPS route using the workstation's existing name mapping. QTS authentication and QNAP SSH identity verification are outstanding. |
+| Existing Plex | The LAN Plex web app opened under the existing account. The movie and TV library folder dialogs each showed one configured absolute NAS path. Both dialogs were closed without saving. The library paths do not establish NAS free space, export permissions or whether a future downloads and media layout can share a filesystem. |
+| Host metrics and storage | VM inventory and ID availability, actual RAM and reclaimability, swap, pressure, CPU and I/O history, thin-pool data and metadata, and NAS capacity and exports remain unmeasured. |
+| n8n | The [deployment evidence](../../compose/n8n/README.md#deployment-evidence) supersedes the older source-only summary. The dedicated VM was created, staged, enrolled on the private network and added to VM backups. Current running state and representative workflow load still require live verification. |
+
+Resume from an operator session that can reach the hosts. Verify both SSH fingerprints against the trusted console or existing independently verified records. Use the trusted Proxmox CA or local console, and sign in to QTS with the existing account. Collect the host snapshot and Week view plus representative overlap evidence, then the NAS volume and export evidence. Leave the proposed allocation conditional until those measurements support it. No new secrets were created or need to be retained.
 
 ## Read-only audit procedure
 
@@ -50,15 +65,15 @@ In QNAP Storage & Snapshots and the existing Plex configuration, inspect volume 
 - [ ] Physical storage and thin-pool data/metadata usage verified against the existing 20 percent storage guard.
 - [ ] NAS space, intended storage layout and existing Plex library compatibility verified.
 - [ ] Capacity recommendation and any discrepancies recorded; identify any unmeasured workload explicitly.
-- [ ] Stop at the phase boundary; no deployment or allocation change.
+- [x] Stopped the partial audit without deployment or allocation changes.
 
 ## Validation and privacy
 
-This handoff is a source-only audit procedure, not audit evidence. No live commands or tests have been executed by this handoff. Do not mark Phase 1 complete until a trusted operator session produces evidence. Record a sanitised conclusion here; store raw host output, exact addresses, device identifiers, share names, keys and credentials only in ignored local inventory or the operator's secure storage. Never commit raw diagnostic output or screenshots.
+The dated observations above are the verified subset. Leave Phase 1 open until the host and storage gates have evidence. Record a sanitised conclusion here; store raw host output, exact addresses, device identifiers, share names, keys and credentials only in ignored local inventory or the operator's secure storage. Never commit raw diagnostic output or screenshots.
 
 ## Remaining work
 
-Run the audit from an authorised management session, record the measured results privately, summarise capacity conclusions without site values, and review the phase gate. If results are insufficient, defer provisioning rather than treating an idle snapshot as a guarantee. Phase 2 is the source implementation PR described in the canonical media runbook; it is not part of this audit.
+Resume the host and NAS checks from an authorised management session, record the measured results privately, summarise capacity conclusions without site values, and review the phase gate. If results are insufficient, defer provisioning rather than treating an idle snapshot as a guarantee. Phase 2 is the source implementation PR described in the canonical media runbook; it is not part of this audit.
 
 ## Coordination and approval
 

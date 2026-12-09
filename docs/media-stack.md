@@ -2,6 +2,8 @@
 
 **Status (2026-12-03) — design and deployment procedure.** The media Compose stack, VM, export, Plex changes and access policy are pending. The owner requested documentation. Live infrastructure changes require separate approval under [AGENTS.md](../AGENTS.md).
 
+**Phase 1 audit (2026-12-09) — partial.** The existing movie and TV folder mappings were verified in Plex. Proxmox capacity and NAS volume and export checks are pending trusted management access. See the [audit evidence and acceptance gate](../agents/handoffs/media-phase-1-audit.md).
+
 ## Design
 
 1. The household requester opens Seerr through private Tailscale HTTPS, signs in with a Plex account that has access to the server, and requests a movie or specific TV seasons. Grant request and auto-approval permissions to that account. Seerr syncs the Plex library to show existing availability.

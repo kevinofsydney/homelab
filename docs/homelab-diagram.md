@@ -26,7 +26,7 @@ flowchart TB
         Plex["Existing Plex<br/>NAS LAN address :32400<br/>Shares QNAP CPU / RAM / storage"]
         Docs["Paperless NFS share<br/>NAS LAN address :2049 (NFSv4)<br/>Documents stored on QNAP volume"]
     end
-    Future["Planned: website • media apps<br/>No service addresses or allocations yet"]
+    Future["Planned: website • media apps<br/>Proposed media VM: 2 vCPU • 3 GiB RAM • 30 GiB SSD"]
     Users --> Router
     Users --> Tailnet
     Users --> PVE
@@ -47,4 +47,4 @@ flowchart TB
 - VM vCPUs are virtual, not reserved physical cores. Virtual SSD sizes are not guarantees of free physical SSD capacity. The host's CPU, memory and physical SSD are shared across Proxmox and VMs.
 - Both VMs were enabled for Proxmox autostart on 2026-10-27 (`onboot: 1`, `startup order=1` for the dev VM and `order=2,up=30` for home-services). A physical host reboot that day started VM 100 then VM 130 automatically, and the guest startup units brought Paperless and Uptime Kuma back without intervention. Guest services still have their own startup behavior, documented in their runbooks.
 - The QNAP volume's capacity and free space were supplied by the owner in screenshots and may change. NAS CPU/RAM allocations have not been verified. Existing Plex storage remains untouched.
-- The Kuma UI is deployed privately; its initial administrator and HTTP monitor are separate interactive setup steps. It cannot report the application VM's own outage while running on that VM. Planned applications have no verified allocations or addresses. Self-hosted n8n is planned on a dedicated VM, not yet allocated (see [the n8n plan](../compose/n8n/README.md)); VM backups to the QNAP are live (see [Proxmox backups](proxmox-backups.md)).
+- The Kuma UI is deployed privately; its initial administrator and HTTP monitor are separate interactive setup steps. It cannot report the application VM's own outage while running on that VM. The proposed media VM allocation is subject to the [capacity and storage audit](../agents/handoffs/media-phase-1-audit.md). The [n8n deployment evidence](../compose/n8n/README.md#deployment-evidence) records a dedicated staged VM enrolled on the private network. Its current workload was outside the verified subset of the audit. VM backups to the QNAP are live (see [Proxmox backups](proxmox-backups.md)).
