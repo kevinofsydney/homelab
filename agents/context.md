@@ -26,6 +26,8 @@ The owner authorized automatic PR merging for this project on 2026-10-27: "you c
 
 ## Next useful work
 
+2026-12-09: after the owner reserved the media guest's LAN address, a reboot verified the persistent NFS automount and health of all five containers. Enabled VM autostart and added it to the existing backup job with timing and retention preserved. Verified private Seerr HTTPS against the effective owner-only Tailnet policy. Windows MagicDNS resolution for the new name remains open. [Media handoff](handoffs/media-vm-stage.md)
+
 2026-12-09: the owner saved the restricted NFS rule and enrolled the media VM in the Tailnet. Verified the exact dedicated NFSv4.0 mount, service-identity writes and hardlinks, and startup refusal with the mount absent. All five media containers are healthy. Radarr and Sonarr use the mounted library paths and verified qBittorrent connections. Prowlarr can reach both managers. Seerr is configured for two existing Plex libraries and verified both managers with their 1080p profiles. Approved sources, household access and persistent startup remain pending. [Media handoff](handoffs/media-vm-stage.md)
 
 2026-12-09: VM 150 was provisioned and verified at 2 vCPU, 3 GiB RAM and 30 GiB SSD. The VM firewall permits the required QNAP NFS and Plex endpoints and blocks NAS and hypervisor management. The reviewed Compose source and all five pinned images are staged. QTS administrator sign-in and Tailnet enrolment remain open, and the media service remains disabled pending the exact mount. [Media guest provisioning handoff](handoffs/media-vm-stage.md)

@@ -12,16 +12,22 @@ Updated: 2026-12-09. The owner directed implementation to proceed after reviewin
 
 ## Remaining work
 
-1. Verify the VM's DHCP reservation, configure persistent mount and startup using the exact export and verify reboot recovery. Runtime mounting and service startup are already verified.
-2. Establish authorised content sources and household identities through private configuration. Enable automatic search after source approval and review Tailnet grants before enabling private Seerr publishing.
-3. Complete authorised request and playback checks, remaining failure tests, and backup integration per the [media runbook](../../docs/media-stack.md).
+1. Establish authorised content sources and enable automatic search after source approval. The owner requested owner-only Seerr access for now. When household access is requested, verify a TCP 443 grant for the chosen identity and add that user's Plex account to Seerr with request permissions.
+2. Complete authorised request and playback checks and verify the first scheduled media VM backup and isolated restore per the [media runbook](../../docs/media-stack.md).
+3. Verify ordinary Windows resolution of the Tailnet name on the operator workstation. A pinned direct HTTPS test succeeds and the loopback SSH tunnel remains an available access path.
 
 ## Live application startup
 
 - The owner created the dedicated share and saved its rule in QTS. Both active export entries for the share were checked. They allow only the media VM, with read/write, sync, reserved source ports and root squash. The existing exports and Plex folder mappings were preserved.
 - The NAS accepted NFSv4.0. The NFSv4.1 attempt returned protocol unsupported, so the guest uses NFSv4.0 without changing global QTS settings. The exact mount was verified before creating the media tree. A disposable write and cross-directory hardlink using the service UID succeeded. The test files were removed.
-- With the stack stopped and export unmounted, the startup wrapper rejected the missing mount and the SSD fallback stayed empty. Remount and restart succeeded. The runtime mount and media service remain outside autostart until the address reservation and persistent configuration are verified.
+- With the stack stopped and export unmounted, the startup wrapper rejected the missing mount and the SSD fallback stayed empty. Remount and restart succeeded.
 - All five containers became healthy. Radarr and Sonarr have the new movie and TV roots, respectively. Each passed a qBittorrent connection test with its own category. The downloader uses NAS folders and has automatic router port mapping disabled. Prowlarr connections to both managers passed. No indexers or downloads were added.
 - The VM joined the Tailnet with incoming connections shielded. The operator SSH tunnel returned Seerr HTTP 200 on Titan loopback. The owner completed Plex sign-in and selected both existing libraries. Seerr's authenticated API verified each manager from inside the Compose network, and both are saved as defaults using the `HD-1080p` profiles and verified library roots. Automatic search is disabled pending authorised sources. The qBittorrent Web UI password is stored in a root-only file on the VM and is also used by the managers. Keep it in private storage with the other application credentials.
+
+## Persistent startup and private access
+
+- The owner confirmed the router reservation and the guest kept its address through reboot. The first reboot exposed a double-layer automount check failure. After applying the fix in [PR #22](https://github.com/kevinofsydney/homelab/pull/22), a second reboot mounted the intended NFSv4.0 export and started all five healthy containers. Proxmox VM autostart is enabled.
+- The guest's effective inbound Tailnet rules selected only the owner's devices when HTTPS was enabled. Tailscale Serve publishes only the Seerr HTTPS endpoint. A direct request pinned to the Tailnet address returned HTTP 200 with a valid certificate after reboot. The operator workstation's ordinary Windows DNS still fails to resolve the new MagicDNS name.
+- The media guest is included in the existing Proxmox backup job. Existing membership, storage, timing and retention were preserved. A scheduled media VM backup or restore has yet to be observed. The mounted media remains on the NAS and is outside the VM disk backup.
 
 Keep machine addresses, the real NAS export values, host keys and authentication information out of Git. Existing local pin and address files are in ignored operator workspace storage. No new secrets need to be recorded.
