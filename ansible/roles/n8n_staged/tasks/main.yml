@@ -71,6 +71,8 @@
     - { src: scripts/deploy-n8n.sh, dest: deploy-n8n.sh, mode: '0755' }
     - { src: scripts/backup-n8n.sh, dest: backup-n8n.sh, mode: '0755' }
     - { src: scripts/check-mount.sh, dest: check-mount.sh, mode: '0755' }
+    - { src: scripts/prune-n8n-backups.sh, dest: prune-n8n-backups.sh, mode: '0755' }
+    - { src: scripts/n8n-heartbeat.sh, dest: n8n-heartbeat.sh, mode: '0755' }
   when: not ansible_check_mode or n8n_paths.results[2].stat.isdir | default(false)
 # Staged only. Enabling the timer is a separate, approved step after a restore test (README).
 - name: Stage nightly backup service and timer, left disabled
@@ -101,6 +103,34 @@
         OnCalendar=*-*-* 01:15:00
         RandomizedDelaySec=15m
         Persistent=true
+
+        [Install]
+        WantedBy=timers.target
+    # Enabled by hand once /etc/homelab/n8n-heartbeat-url (root, 0600) holds the ping URL.
+    - name: n8n-heartbeat.service
+      content: |
+        [Unit]
+        Description=Ping the external n8n heartbeat (healthchecks.io)
+        After=network-online.target
+        Wants=network-online.target
+
+        [Service]
+        Type=oneshot
+        DynamicUser=yes
+        LoadCredential=url:/etc/homelab/n8n-heartbeat-url
+        ExecStart=/opt/homelab/n8n/n8n-heartbeat.sh
+        NoNewPrivileges=yes
+        ProtectSystem=strict
+        ProtectHome=yes
+        PrivateTmp=yes
+    - name: n8n-heartbeat.timer
+      content: |
+        [Unit]
+        Description=Ping the external n8n heartbeat every 5 minutes
+
+        [Timer]
+        OnCalendar=*:0/5
+        AccuracySec=30s
 
         [Install]
         WantedBy=timers.target
