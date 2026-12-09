@@ -17,10 +17,10 @@ x-hardening: &hardening
 services:
   n8n:
     <<: *hardening
-    # n8n 2.50.8 (multi-arch index digest), pinned 2026-12-09: the newest 2.x release, the same
-    # line as the cloud instance (2.50.5), so imported workflows never use node versions this
-    # image lacks. Moving to v3 is a separate upgrade (README, step 3).
-    image: docker.io/n8nio/n8n:2.50.8@sha256:ee7b3e874b0e178087d9533c72b07d5d96faa8ebd0cb920f762ad9d75dcbbd08
+    # n8n 3.6.0 (multi-arch index digest, beta track), pinned 2026-12-09: the version the owner
+    # moved the cloud instance to, so imported workflows never use node versions this image
+    # lacks. Move to the stable track once stable reaches 3.6 or later (README, step 3).
+    image: docker.io/n8nio/n8n:3.6.0@sha256:6e7c9eea59389c901c62f32fa1ff7485bf111d5d197d787ec4c4e82aa0575a3d
     # Loopback only: reached through `tailscale serve` or an SSH tunnel, never the LAN.
     ports:
       - "127.0.0.1:5678:5678"
@@ -37,6 +37,8 @@ services:
       N8N_BLOCK_ENV_ACCESS_IN_NODE: 'true'
       N8N_DIAGNOSTICS_ENABLED: 'false'
       N8N_PERSONALIZATION_ENABLED: 'false'
+      # v3 lowered the Code node limit to 60 s; keep the v2 limit the workflows were built under.
+      N8N_RUNNERS_TASK_TIMEOUT: '300'
       # Nodes that reach the container's shell or filesystem. None of the migrated workflows use them.
       NODES_EXCLUDE: '["n8n-nodes-base.executeCommand","n8n-nodes-base.ssh","n8n-nodes-base.localFileTrigger","n8n-nodes-base.readWriteFile"]'
       # Community packages stay off: the one community node in use is replaced by an HTTP Request node.
@@ -63,7 +65,7 @@ services:
   telegram-relay:
     <<: *hardening
     # Same pinned image, used only for its Node runtime; no extra image to review.
-    image: docker.io/n8nio/n8n:2.50.8@sha256:ee7b3e874b0e178087d9533c72b07d5d96faa8ebd0cb920f762ad9d75dcbbd08
+    image: docker.io/n8nio/n8n:3.6.0@sha256:6e7c9eea59389c901c62f32fa1ff7485bf111d5d197d787ec4c4e82aa0575a3d
     entrypoint: ["node", "/relay/telegram-relay.mjs"]
     read_only: true
     environment:
