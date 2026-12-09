@@ -7,7 +7,7 @@ Status: **deployed and restore-tested 2026-10-28** with the owner's approval. Cl
 | Item | Setting |
 | --- | --- |
 | Job | `backup-every-3-days` (Datacenter → Backup) |
-| Guests | VM 100 `dev`, VM 101 `hermes-agent`, VM 130 `home-services`. Template 9000 is not backed up; rebuild it from the Ubuntu image in [the template procedure](../proxmox/template.md) |
+| Guests | VMs 100, 101, 120, 130, 140 and 150, verified 2026-12-09. Rebuild template 9000 from the Ubuntu image using [the template procedure](../proxmox/template.md) |
 | Schedule | `*-*-1/3 02:30`: days 1, 4, 7 … 31 of each month, so two runs can be 1–2 days apart at a month boundary |
 | Retention | `keep-last=15`, about 45 days. Proxmox prunes by count, not age |
 | Mode | `snapshot` with the QEMU guest agent freezing and thawing guest filesystems; guests keep running |
@@ -15,6 +15,8 @@ Status: **deployed and restore-tested 2026-10-28** with the owner's approval. Cl
 | Target | Proxmox storage `qnap-backups`: NFS v4.0 export `/proxmox-backups` on the QNAP, mounted at `/mnt/pve/qnap-backups`, content `backup` only. Mount options `vers=4.0,soft` (the QNAP refuses NFS 4.1) |
 
 Paperless documents live on the QNAP's own `paperless` share and are not inside VM 130's disk; the VM backup covers Paperless's database, configuration and search index.
+
+The media VM backup covers local app state. Bulk media remains on the dedicated NAS export. The first scheduled run and an isolated restore for the media VM are pending. [Media provisioning evidence](../agents/handoffs/media-vm-stage.md#persistent-startup-and-private-access)
 
 ## QNAP share
 

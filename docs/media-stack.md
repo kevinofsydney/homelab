@@ -1,6 +1,6 @@
 # Plex media requests and automation
 
-**Status (2026-12-09) — applications running privately.** VM 150 runs the [Compose stack](../compose/media/README.md) on the verified QNAP export. Seerr is linked to Plex and both media managers. The owner can reach Seerr through a loopback SSH tunnel. Approved sources, household access and reboot recovery are pending. See the [provisioning and startup handoff](../agents/handoffs/media-vm-stage.md).
+**Status (2026-12-09) — owner access and reboot recovery verified.** VM 150 runs the [Compose stack](../compose/media/README.md) on the verified QNAP export. Seerr is linked to Plex and both media managers and is served privately to the owner through the Tailnet. The VM is on the existing backup schedule. Approved sources, household access and a media VM restore test are pending. See the [provisioning and startup handoff](../agents/handoffs/media-vm-stage.md).
 
 **Phase 1 audit (2026-12-09).** Proxmox's observed Week load and thin-pool guard support the initial sizing. The n8n VM's future workflow load remains unmeasured. VM ID 150 was available when checked. The QNAP audit verified the target ext4 volume, current export restrictions and existing Plex folders. The target volume had 4.15 TiB available, shared with the backup export. A separate shared folder on that filesystem can host both downloads and media. See the [audit evidence](../agents/handoffs/media-phase-1-audit.md).
 
