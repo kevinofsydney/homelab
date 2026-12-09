@@ -12,9 +12,16 @@ Updated: 2026-12-09. The owner directed implementation to proceed after reviewin
 
 ## Remaining work
 
-1. Verify a stable LAN address for the VM. Create the dedicated share on the audited QNAP ext4 volume using authenticated QTS administrator access. QNAP SSH key access worked, but noninteractive `sudo` was unavailable, and the QTS shared-folder CLI requires an authenticated session. Restrict NFS to the guest and use root squash. Preserve the active exports and both existing Plex library folders.
-2. Configure and verify the exact mount, then create the approved paths on the export. Verify service identity access and hardlinks. Apply the [mount-gated Compose deployment](../../compose/media/README.md). The guest has no media mount and no media directories on an SSD fallback.
-3. Enrol the guest in the existing Tailnet using administrator sign-in. The daemon reports `NeedsLogin`. Review private Seerr access before serving it. Supply authorised content sources and household identities through private configuration.
-4. Complete application setup, request and playback checks, failure and reboot tests, and backup integration per the [media runbook](../../docs/media-stack.md).
+1. Verify the VM's DHCP reservation, configure persistent mount and startup using the exact export and verify reboot recovery. Runtime mounting and service startup are already verified.
+2. Complete Seerr's initial Plex administrator sign-in through the operator tunnel, then configure its Radarr and Sonarr integrations. Establish authorised content sources and household identities through private configuration. Review Tailnet grants before enabling private Seerr publishing.
+3. Complete authorised request and playback checks, remaining failure tests, and backup integration per the [media runbook](../../docs/media-stack.md).
+
+## Live application startup
+
+- The owner created the dedicated share and saved its rule in QTS. Both active export entries for the share were checked. They allow only the media VM, with read/write, sync, reserved source ports and root squash. The existing exports and Plex folder mappings were preserved.
+- The NAS accepted NFSv4.0. The NFSv4.1 attempt returned protocol unsupported, so the guest uses NFSv4.0 without changing global QTS settings. The exact mount was verified before creating the media tree. A disposable write and cross-directory hardlink using the service UID succeeded. The test files were removed.
+- With the stack stopped and export unmounted, the startup wrapper rejected the missing mount and the SSD fallback stayed empty. Remount and restart succeeded. The runtime mount and media service remain outside autostart until the address reservation and persistent configuration are verified.
+- All five containers became healthy. Radarr and Sonarr have the new movie and TV roots, respectively. Each passed a qBittorrent connection test with its own category. The downloader uses NAS folders and has automatic router port mapping disabled. Prowlarr connections to both managers passed. No indexers or downloads were added.
+- The VM joined the Tailnet with incoming connections shielded. The operator SSH tunnel returned Seerr HTTP 200 on Titan loopback. The Seerr Plex account and app integrations remained unconfigured at verification time. The qBittorrent Web UI password is stored in a root-only file on the VM and is also used by the managers. Keep it in private storage with the other application credentials.
 
 Keep machine addresses, the real NAS export values, host keys and authentication information out of Git. Existing local pin and address files are in ignored operator workspace storage. No new secrets need to be recorded.
