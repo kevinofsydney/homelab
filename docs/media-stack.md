@@ -1,6 +1,6 @@
 # Plex media requests and automation
 
-**Status (2026-12-09) — source prepared.** The [Compose stack and operator procedure](../compose/media/README.md) prepare Seerr, Radarr, Sonarr, Prowlarr and qBittorrent. The owner directed staged implementation at the measured size. Before the first guest boot, recheck the 7 GiB available-memory planning target and review host pressure after startup.
+**Status (2026-12-09) — guest staged.** VM 150 is running with 2 vCPU, 3 GiB RAM and a 30 GiB SSD disk. The [Compose stack](../compose/media/README.md) and pinned images are staged on the guest. The service remains disabled pending the dedicated QNAP export and exact mount. Private Tailnet enrolment also remains pending. See the [provisioning handoff](../agents/handoffs/media-vm-stage.md).
 
 **Phase 1 audit (2026-12-09).** Proxmox's observed Week load and thin-pool guard support the initial sizing. The n8n VM's future workflow load remains unmeasured. VM ID 150 was available when checked. The QNAP audit verified the target ext4 volume, current export restrictions and existing Plex folders. The target volume had 4.15 TiB available, shared with the backup export. A separate shared folder on that filesystem can host both downloads and media. See the [audit evidence](../agents/handoffs/media-phase-1-audit.md).
 
