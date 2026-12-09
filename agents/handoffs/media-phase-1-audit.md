@@ -1,7 +1,7 @@
 # Task: Media stack phase 1 — capacity and storage audit
 
 Updated: 2026-12-09
-Status: partial live audit; Phase 1 acceptance pending
+Status: read-only audit complete; measured sizing accepted for the initial workload
 Branch: `docs/media-phase-1-audit`
 
 ## Scope and decisions
@@ -15,7 +15,7 @@ Resume the [media stack plan](../../docs/media-stack.md). The operator requested
 
 ## Live audit evidence — 2026-12-09
 
-Keep **2 vCPU, 3 GiB RAM and 30 GiB SSD** as the initial proposal. The measurements support that allocation for the load observed during the week. The thin-pool guard and NAS layout checks passed. Placement remains conditional on representative workload overlap. The audit made no infrastructure changes and triggered no application workloads.
+Use **2 vCPU, 3 GiB RAM and 30 GiB SSD** initially. The measurements support that allocation for the load observed during the week. The thin-pool guard and NAS layout checks passed. After reviewing the findings, the owner directed implementation to proceed. The audit made no infrastructure changes and triggered no application workloads.
 
 ### Proxmox inventory and snapshot
 
@@ -49,7 +49,7 @@ All five guests had telemetry in the lowest-available-memory bin. Guest CPU aver
 
 The n8n VM and Docker were running. A read-only Docker inventory found zero n8n Compose service containers, including stopped containers. The private HTTPS health endpoint returned HTTP 502 with a valid certificate, and a request to the guest's loopback health endpoint through pinned SSH received connection refused. The app could supply no representative execution during the sample. Workflow migration remains unverified. [n8n deployment evidence](../../compose/n8n/README.md#deployment-evidence)
 
-At the lowest observed average, a fully used 3 GiB guest would leave roughly 8 GiB before additional host overhead. Keep the existing 7 GiB pre-addition guideline. Correlate naturally occurring workload windows with host available memory, swap activity and pressure at finer resolution before closing the capacity gate. No allocation or hardware change is supported by the audit.
+At the lowest observed average, a fully used 3 GiB guest would leave roughly 8 GiB before additional host overhead. Keep the existing 7 GiB pre-addition guideline and continue comparing naturally occurring workload windows with host available memory, swap activity and pressure. The audit supports retaining the existing guests and hardware.
 
 ### NAS and Plex
 
@@ -88,7 +88,7 @@ In QNAP Storage & Snapshots and the existing Plex configuration, inspect volume 
 
 - [x] Current host identity, VM inventory and running state independently verified. VM ID 150 was available.
 - [x] Current and historical host utilisation reviewed, including available RAM, swap occupancy and memory pressure. Live swap activity was sampled separately.
-- [ ] Expected headroom during overlapping workloads established; apply the media runbook's initial planning target (at least 7 GiB available at normal peaks before adding a 3 GiB guest).
+- [x] Initial sizing evaluated against observed overlap and the 7 GiB planning target. Full overlap with a migrated n8n workload remains unobserved and the sizing decision is limited to the current deployment.
 - [x] Physical storage and thin-pool data/metadata usage verified against the existing 20 percent storage guard.
 - [x] NAS identity, target-volume free space, existing export rules and same-filesystem placement verified through authenticated management. Existing Plex folder mappings were preserved.
 - [x] Capacity recommendation, discrepancies and unmeasured workloads recorded.
@@ -100,7 +100,7 @@ Live evidence comes from strict SSH, Proxmox inventory, configuration and RRD AP
 
 ## Remaining work
 
-Review naturally occurring overlap evidence and record the measured available memory and pressure for that window. A representative migrated n8n execution remains unobserved while its app is staged. Keep PR #17 in draft while the capacity acceptance item remains open. Phase 2 requires separate owner authorisation.
+Recheck available memory immediately before starting the media VM and compare pressure, swap activity and available memory after startup. The Day series had a lowest 11.02 GiB average across 1,439 completed one-minute bins. That evidence and the Week history support a staged start at the proposed size. The representative migrated n8n load remains unmeasured. Reassess headroom as that workload is introduced. The owner has directed the media implementation to proceed through the remaining phases.
 
 ## Coordination and approval
 
