@@ -1,6 +1,6 @@
 # Self-hosted n8n (planned)
 
-**Status: n8n running (tailnet only); relay, owner setup and migration pending.** Live progress is in [Deployment evidence](#deployment-evidence). On 2026-11-24 the owner asked to move the cloud n8n workflows to the homelab, after the cloud plan's monthly execution cap became a limit. This README is the deployment plan and runbook. Every step marked **approval** changes running infrastructure, networks, credentials or backups and needs the owner's explicit go-ahead under [`AGENTS.md`](../../AGENTS.md). Nothing here has run yet.
+**Status: n8n running (tailnet only); relay, owner setup and migration pending.** Live progress is in [Deployment evidence](#deployment-evidence). On 2026-11-24 the owner asked to move the cloud n8n workflows to the homelab, after the cloud plan's monthly execution cap became a limit. This README is the deployment plan and runbook. Every step marked **approval** changes running infrastructure, networks, credentials or backups and needs the owner's explicit go-ahead under [`AGENTS.md`](../../AGENTS.md). Steps 1–7 have run except the backup mount and the relay.
 
 ## Design
 
