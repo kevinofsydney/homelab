@@ -16,7 +16,7 @@ The LinuxServer.io images use the configured non-root identity and a per-contain
 
 ## Guest preparation and startup
 
-1. Once the capacity gate passes and the guest is provisioned, prepare the local state root, with separate app directories named for each Compose service. Own the Seerr directory as `1000:1000`. Own the other directories as the verified media UID and GID. Give the service owners read, write and directory traversal permissions.
+1. After staging and verifying the guest, prepare the local state root, with separate app directories named for each Compose service. Own the Seerr directory as `1000:1000`. Own the other directories as the verified media UID and GID. Give the service owners read, write and directory traversal permissions.
 2. Configure the dedicated NFS mount and verify its exact source with `scripts/check-mount.sh`. On the verified export, prepare `data/downloads/{incomplete,movies,tv}` and `data/media/{movies,tv}`. Keep the fallback mountpoint empty on the guest SSD. Give the media UID and GID access to those directories. The managers see the one `data` tree as `/data`; qBittorrent sees `/data/downloads` only.
 3. Create a root-owned `compose/media/.env` with mode `0600` from `.env.example` on the guest. Run `sudo bash scripts/deploy-media.sh --check`. It checks the exact mount, rejects redirected paths and nested mounts, tests access as the numeric media identity, and renders Compose.
 4. Install `systemd/homelab-media.service` for the checkout at `/opt/homelab` and enable it when deployment is approved. Start the unit to use the same gate. Compose has container restart disabled so it cannot auto-start against a missing mount. Verify the service, health checks and private ports.

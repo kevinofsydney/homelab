@@ -1,8 +1,8 @@
 # Plex media requests and automation
 
-**Status (2026-12-09) — source prepared.** The [Compose stack and operator procedure](../compose/media/README.md) prepare Seerr, Radarr, Sonarr, Prowlarr and qBittorrent. VM provisioning, export creation, Plex integration and private access changes remain pending. Resolve the capacity gate before provisioning.
+**Status (2026-12-09) — source prepared.** The [Compose stack and operator procedure](../compose/media/README.md) prepare Seerr, Radarr, Sonarr, Prowlarr and qBittorrent. The owner directed staged implementation at the measured size. Before the first guest boot, recheck the 7 GiB available-memory planning target and review host pressure after startup.
 
-**Phase 1 audit (2026-12-09) — representative overlap pending.** Proxmox's observed Week load and thin-pool guard support retaining the proposed size. VM ID 150 was available when checked. The QNAP audit verified the target ext4 volume, current export restrictions and existing Plex folders. The target volume had 4.15 TiB available, shared with the backup export. A separate shared folder on that filesystem can host both downloads and media. See the [audit evidence and acceptance gate](../agents/handoffs/media-phase-1-audit.md).
+**Phase 1 audit (2026-12-09).** Proxmox's observed Week load and thin-pool guard support the initial sizing. The n8n VM's future workflow load remains unmeasured. VM ID 150 was available when checked. The QNAP audit verified the target ext4 volume, current export restrictions and existing Plex folders. The target volume had 4.15 TiB available, shared with the backup export. A separate shared folder on that filesystem can host both downloads and media. See the [audit evidence](../agents/handoffs/media-phase-1-audit.md).
 
 The clone helper passed in plan mode with the existing template, active thin storage and proposed guest size. This verified the clone prerequisites without writing to Proxmox.
 
@@ -55,7 +55,7 @@ Measure before resizing. If memory is tight, review running the 8 GiB developmen
      bash scripts/clone-application-vm.sh
    ```
 
-   Review the plan before repeating with `--apply`. The helper leaves the guest stopped. Set up a stable LAN address, guest isolation and the reviewed baseline and Docker roles. Boot and pin the guest SSH key from its console before remote login. Enrol the guest in Tailscale after approval. Permit the guest to reach QNAP NFS and the Plex web endpoint it needs, plus reviewed DNS and external destinations. Keep Proxmox and QTS management routes blocked from the media guest.
+   Review the plan before repeating with `--apply`. The helper leaves the guest stopped. Render the [media firewall template](../proxmox/firewall/media.fw.example) from privately verified site values and apply it before boot. Set up a stable LAN address and apply the reviewed baseline and Docker roles. Pin the guest SSH key through the trusted Proxmox management path before remote login. Enrol the guest in Tailscale as a private service. Permit QNAP NFS and the Plex web endpoint it needs, plus reviewed DNS and external destinations. Keep Proxmox and QTS management routes blocked from the media guest.
 2. Following approval, create a dedicated QNAP NFS export on the existing data volume. Restrict it to the media guest's LAN IP, with root squash and verified numeric UID/GID permissions. On the guest mount one export at the chosen `MEDIA_NAS_ROOT`. Confirm the exact source before creating any directories. Keep actual addresses and export values in ignored configuration:
 
    ```bash
