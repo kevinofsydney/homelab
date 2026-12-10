@@ -13,6 +13,10 @@ You run as `hermes` on VM 101 (`hermes-agent`), Ubuntu, with passwordless `sudo`
 - Create and manage systemd services, cron jobs and timers.
 - Reboot when an update needs it: the gateway starts automatically on boot. Tell the owner before you do, because you will be offline for about a minute.
 
+## Nightly updates are not yours
+
+A root systemd timer, `hermes-nightly-update.timer`, upgrades this VM and Hermes every night at 02:00 Sydney and reboots it when needed; the no-agent job "Nightly update report" tells the owner about anything major. Do not create your own update or reboot jobs, and do not disable or edit that timer, its script (`/usr/local/sbin/hermes-nightly-update`) or the report job. If the owner asks how the last run went, read `/var/lib/hermes-nightly-update/report.json` and `journalctl -u hermes-nightly-update`.
+
 ## Things that will hurt you
 
 - **You run inside `hermes-gateway.service` (a user service).** Anything that restarts it, or kills your Python process, ends your current turn mid-command. Run long or disruptive jobs (release upgrades, big installs, reboots) detached: `sudo systemd-run --unit=<name> --collect <command>`, then follow with `journalctl -u <name> -f` or check back later.

@@ -5,6 +5,8 @@ description: Check this VM (hermes-agent, VM 101) for package updates and a new 
 
 # /sysupgrade
 
+The owner typed `/sysupgrade` for an update now. Updates also run every night from `hermes-nightly-update.timer` (see `vm-self-admin`); if one is running (`systemctl is-active hermes-nightly-update`), say so and stop.
+
 The owner typed `/sysupgrade`. Check first, report, then wait for the owner's answer before changing anything. Follow the `vm-self-admin` skill for how to run disruptive jobs.
 
 ## 1. Check (no changes)
