@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily internet exposure check
+
+[Timer]
+OnCalendar=*-*-* 10:00 Australia/Sydney
+RandomizedDelaySec=15m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

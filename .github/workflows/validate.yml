@@ -37,6 +37,9 @@ jobs:
       - name: Test update alerts
         working-directory: proxmox/update-watch
         run: python3 test_update_watch.py
+      - name: Test internet exposure alerts
+        working-directory: proxmox/exposure-watch
+        run: python3 test_exposure_watch.py
       - name: Test scheduled maintenance safeguards
         working-directory: proxmox/automatic-maintenance
         run: python3 test_auto_update.py
