@@ -42,7 +42,7 @@ The canonical list is [open work](../todo.md). Highlights:
 - **Action 17, owner-side Telegram checks** of the `/repo` buttons and `/sysupgrade`. Both were verified only through the menu API and the Hermes CLI.
 - VM 101 was upgraded to Ubuntu 26.04.1 by Hermes on 2026-10-28 (`release-upgrade.service`, finished 08:21 UTC). Checked 2026-10-29: kernel 7.0.0-42, system `running`, no failed units, gateway, rootless Docker and the egress guard active, no pending updates.
 - The owner reports the QNAP Recycle Bin on `proxmox-backups` is off; this has not been independently verified in QTS.
-- Not started: Immich and media stacks, the custom UFC agent (only if the owner asks), an off-site copy, an Uptime Kuma heartbeat for "backup never ran".
+- Not started: Immich and media stacks, an off-site copy, an Uptime Kuma heartbeat for "backup never ran".
 
 ## Working practices that matter here
 
