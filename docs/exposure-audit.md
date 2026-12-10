@@ -16,6 +16,16 @@ This records what the homelab exposes to the internet and how to check it. The d
 
 **Conclusion.** A torrent client on the QNAP has used UPnP to make the NAS reachable from the internet on port 6881. The rest of the homelab exposes nothing. The listener is only the torrent peer port, not the QNAP admin interface. Even so, the QNAP is the device with the worst internet-exposure history (Deadbolt and Qlocker ransomware), and an unattended UPnP opening is exactly how such exposure accumulates.
 
+## 2026-12-10 fixes (owner, same day)
+
+- **Router UPnP turned off.** A `--upnp-only` check from the desktop then found no UPnP responder, where the same check had read seven mappings earlier that day. All automatic forwards, including 6881 to the QNAP, are gone.
+- **The UDP 9308 device is the games console.** It already had a DHCP reservation. With UPnP off, its network test reports NAT Type 2, so no manual forward was added.
+- **Router IPv6 is not enabled.** No IPv6 inbound path exists.
+- **QNAP Download Station and myQNAPcloud turned off.**
+- **Plex Remote Access is off** ("Not available outside your network"). Remote playback is to go over Tailscale instead (see the [media runbook](media-stack.md)).
+
+Still open: the router review of manual forwards/DMZ, remote management, WPS and firmware (owner action 4), installing the exposure watch on the Proxmox host, and its first clean run. Shodan InternetDB may list 6881 for about a week after it closed.
+
 ## Owner actions
 
 These need the owner at the device UIs. None has been done.

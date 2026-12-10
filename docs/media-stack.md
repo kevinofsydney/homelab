@@ -78,3 +78,14 @@ Measure before resizing. If memory is tight, review running the 8 GiB developmen
 - After approval, include the media guest in the existing Proxmox backup job without changing retention. Take a consistent app-state backup before upgrades and test recovery into an isolated guest. VM backups cover SSD app state. The NFS library and downloads require a separate NAS backup decision.
 - To roll back, disable the media startup unit and private request route, stop its containers, then remove only the newly added Plex library paths if necessary. Preserve NAS files and the pre-existing Plex folders. Keep app state and the export for diagnosis. For an upgrade rollback after a database migration, restore the pre-upgrade state with the previous image digests.
 - **Stretch goal — browser-only Seerr access.** If the household requests access without the Tailscale client, evaluate Cloudflare Tunnel and Access for Seerr alone, keeping Plex sign-in. Follow [public ingress acceptance](bot-protection.md), use the cf CLI under the repository rules, and obtain separate approval before publishing.
+
+## Plex away from home over Tailscale
+
+Plex Remote Access stays off (decided 2026-12-10, see the [exposure audit](exposure-audit.md)), so no Plex port is open to the internet. Away from home, Plex is played over Tailscale. The playing device needs Tailscale connected.
+
+1. In Plex Web, open **Settings → Network** (show advanced settings).
+2. **Custom server access URLs:** `http://<NAS Tailscale IP>:32400`. Take the address from `tailscale status`, and do not write it into this repository. This tells Plex apps where to find the server when the LAN address is unreachable.
+3. **LAN Networks:** the home subnet and `100.64.0.0/10`, comma-separated. Plex then treats tailnet clients as local, so it applies no remote bitrate limits and does not route through the Plex relay.
+4. Save, then test from a phone on mobile data with Tailscale on. The Plex dashboard should show the stream as local and direct, not "Indirect".
+
+Plex's account rules for remote playback can change. If a tailnet stream is still treated as remote and asks for a paid pass, record what Plex showed here.
