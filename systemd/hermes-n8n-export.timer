@@ -2,7 +2,8 @@
 Description=Nightly n8n workflow export
 
 [Timer]
-OnCalendar=*-*-* 03:30:00 Australia/Melbourne
+# After the guest updates (02:30-03:00) and the host's update and reboot window (03:30-04:00).
+OnCalendar=*-*-* 05:00:00 Australia/Sydney
 RandomizedDelaySec=10min
 Persistent=true
 
