@@ -35,6 +35,11 @@ done < "$envfile"
 : "${MEDIA_LOCAL_ROOT:?Set MEDIA_LOCAL_ROOT}" "${MEDIA_NAS_ROOT:?Set MEDIA_NAS_ROOT}"
 compose=(docker --host unix:///var/run/docker.sock compose --project-name homelab-media
   --project-directory "$dir" --env-file "$envfile" -f "$dir/compose.yml")
+# Image digests chosen by the weekly auto-updater (scripts/auto-update-images.py) override the
+# reviewed ones in compose.yml, so a reboot keeps the updated versions.
+if [[ -f "$dir/auto-update.yml" ]]; then
+  compose+=(-f "$dir/auto-update.yml")
+fi
 if [[ "$mode" == --stop ]]; then
   "${compose[@]}" stop
   exit

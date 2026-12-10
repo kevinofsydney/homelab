@@ -50,3 +50,5 @@ systemctl daemon-reload && systemctl enable --now update-watch.timer
 - It doesn't track images pinned only by digest (the linuxserver media apps), or ones it doesn't know.
 - Its app list is fixed: add `image → GitHub repo` pairs to `APPS` as stacks are added.
 - Unauthenticated GitHub API calls are limited to 60 an hour, far more than the few a day it makes.
+
+It also reads each VM's `/var/lib/homelab-auto-update/report.json` (see [weekly container auto-updates](../../docs/container-auto-update.md)) and adds the images updated in the last day, and any rollback in the last week, to its alert.

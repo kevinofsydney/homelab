@@ -26,8 +26,13 @@ test -d "$KUMA_DATA_ROOT" && test ! -L "$KUMA_DATA_ROOT" || { echo 'Missing or i
 fstype="$(findmnt -n -T "$KUMA_DATA_ROOT" -o FSTYPE)"
 source="$(findmnt -n -T "$KUMA_DATA_ROOT" -o SOURCE)"
 [[ "$fstype" == ext4 && "$source" == /dev/* ]] || { echo 'Kuma data must be on the local ext4 SSD' >&2; exit 2; }
-docker compose --project-directory "$dir" --env-file "$envfile" -f "$dir/compose.yml" config --quiet
+compose_args=(--project-directory "$dir" --env-file "$envfile" -f "$dir/compose.yml")
+# Image digest chosen by the weekly auto-updater (scripts/auto-update-images.py); keeps it after a reboot.
+if [[ -f "$dir/auto-update.yml" ]]; then
+  compose_args+=(-f "$dir/auto-update.yml")
+fi
+docker compose "${compose_args[@]}" config --quiet
 echo 'PASS: private bind, SSD data and Compose configuration validated.'
 if [[ "${1:-}" != --apply ]]; then echo 'PLAN ONLY'; exit 0; fi
-docker compose --project-directory "$dir" --env-file "$envfile" -f "$dir/compose.yml" up -d
-docker compose --project-directory "$dir" --env-file "$envfile" -f "$dir/compose.yml" ps
+docker compose "${compose_args[@]}" up -d
+docker compose "${compose_args[@]}" ps

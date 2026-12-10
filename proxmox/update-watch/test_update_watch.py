@@ -80,5 +80,22 @@ class UpdateWatchTests(unittest.TestCase):
         self.assertEqual(lines, ['• media (150): could not check (guest agent not running)'])
 
 
+    def test_auto_update_report_is_summarised_and_not_read_as_images(self):
+        report = {'finished_at': '2026-12-13T17:40:00+00:00',
+                  'updated': ['radarr 6.0.1 -> 6.0.2'],
+                  'failed': ['sonarr 4.0 -> 4.1: unhealthy; rolled back, healthy again']}
+        text = GUEST + '---AUTOUPDATE\n' + json.dumps(report) + '\n'
+        _, _, images = m.parse(text)
+        self.assertEqual(len(images), 3)
+        finished = 1797183600  # 2026-12-13T17:40:00Z
+        parts = m.auto_update_parts(text, finished + 3600)
+        self.assertEqual(parts, ['auto-updated radarr 6.0.1 -> 6.0.2',
+                                 'auto-update FAILED: sonarr 4.0 -> 4.1: unhealthy; rolled back, healthy again'])
+        # A day later only the failure remains; after a week neither does.
+        self.assertEqual(len(m.auto_update_parts(text, finished + 2 * 86400)), 1)
+        self.assertEqual(m.auto_update_parts(text, finished + 9 * 86400), [])
+        self.assertEqual(m.auto_update_parts(GUEST + '---AUTOUPDATE\n', finished), [])
+        self.assertEqual(m.auto_update_parts(GUEST, finished), [])
+
 if __name__ == '__main__':
     unittest.main()

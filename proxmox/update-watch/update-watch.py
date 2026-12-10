@@ -10,7 +10,9 @@ Proxmox Telegram alerts target (notification type `update-watch`):
 - a reboot that has been pending for 3+ days;
 - a newer release of a known container app (n8n, Immich, Paperless, Uptime Kuma) than the one
   running, from the project's latest GitHub release;
-- a VM it could not read.
+- a VM it could not read;
+- what each VM's weekly image auto-updater (scripts/auto-update-images.py) updated in the last
+  day, and any update it had to roll back in the last week.
 
 It alerts when that list changes, and repeats an unchanged list weekly. --dry-run prints the
 message instead of sending it. State lives in /var/lib/update-watch/state.json.
@@ -20,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from datetime import datetime
 import re
 import socket
 import subprocess
@@ -51,6 +54,8 @@ echo '---REBOOT'
 test -e /var/run/reboot-required && stat -c %Y /var/run/reboot-required
 echo '---IMAGES'
 command -v docker >/dev/null && docker ps --format '{{.Image}}' 2>/dev/null
+echo '---AUTOUPDATE'
+cat /var/lib/homelab-auto-update/report.json 2>/dev/null
 true
 """
 
@@ -89,7 +94,7 @@ def parse(text: str) -> tuple[list[dict], int | None, list[str]]:
     section = 'apt'
     for line in text.splitlines():
         line = line.strip()
-        if line in ('---REBOOT', '---IMAGES'):
+        if line in ('---REBOOT', '---IMAGES', '---AUTOUPDATE'):
             section = line[3:].lower()
             continue
         if not line:
@@ -103,6 +108,28 @@ def parse(text: str) -> tuple[list[dict], int | None, list[str]]:
         elif section == 'images':
             images.append(line)
     return packages, reboot_since, images
+
+
+AUTO_UPDATE_RECENT = 26 * 3600  # the weekly run shows in the next daily alert only
+AUTO_UPDATE_FAILURE = 8 * 86400  # a rollback stays in the alert until the next weekly run
+
+
+def auto_update_parts(text: str, now: int) -> list[str]:
+    """Summarise the guest's auto-update report, if the ---AUTOUPDATE section has a recent one."""
+    _, marker, rest = text.partition('---AUTOUPDATE')
+    if not marker or not rest.strip():
+        return []
+    try:
+        report = json.loads(rest.strip().splitlines()[0])
+        age = now - datetime.fromisoformat(report['finished_at']).timestamp()
+    except (ValueError, KeyError, TypeError, IndexError):
+        return ['auto-update report unreadable']
+    parts = []
+    if report.get('updated') and age <= AUTO_UPDATE_RECENT:
+        parts.append('auto-updated ' + ', '.join(report['updated']))
+    if report.get('failed') and age <= AUTO_UPDATE_FAILURE:
+        parts.append('auto-update FAILED: ' + '; '.join(report['failed']))
+    return parts
 
 
 def critical(pkg: dict) -> bool:
@@ -221,6 +248,7 @@ def build_findings(state: dict, now: int, grace: bool = True) -> tuple[list[str]
         apps = app_updates(images, cache)
         if apps:
             parts.append('new app release: ' + ', '.join(apps))
+        parts += auto_update_parts(text, now)
         if parts:
             lines.append(f'• {label}: ' + '; '.join(parts) + '.')
     return lines, still_seen
