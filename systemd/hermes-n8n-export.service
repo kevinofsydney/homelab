@@ -1,8 +1,13 @@
 [Unit]
 Description=Export n8n workflows over MCP to /var/backups/n8n (outside Hermes's reach)
 Wants=network-online.target
-After=network-online.target
+After=network-online.target tailscaled.service
+# Retry a few times if n8n is briefly unreachable, e.g. while a VM restarts after updates.
+StartLimitIntervalSec=1h
+StartLimitBurst=4
 
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/python3 /usr/local/sbin/hermes-n8n-export
+Restart=on-failure
+RestartSec=3min
