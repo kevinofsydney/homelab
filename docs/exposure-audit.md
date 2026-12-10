@@ -24,7 +24,10 @@ This records what the homelab exposes to the internet and how to check it. The d
 - **QNAP Download Station and myQNAPcloud turned off.**
 - **Plex Remote Access is off** ("Not available outside your network"). Remote playback is to go over Tailscale instead (see the [media runbook](media-stack.md)).
 
-Still open: the router review of manual forwards/DMZ, remote management, WPS and firmware (owner action 4), installing the exposure watch on the Proxmox host, and its first clean run. Shodan InternetDB may list 6881 for about a week after it closed.
+- **Plex over Tailscale verified.** A phone off Wi-Fi with Tailscale on played from Plex after the tailnet range was added to Plex's LAN Networks.
+- **Exposure watch files installed on the Proxmox host** (fetched with curl). Its first `--dry-run` reported only the Shodan InternetDB listing of 6881 on the home IPv4, which is stale after UPnP was turned off. It found no UPnP mappings, no Funnel in any running VM and no flagged VM IPv6 address. The matcher and timer are not yet enabled.
+
+Still open: the router review of manual forwards/DMZ, remote management, WPS and firmware (owner action 4), enabling the exposure watch matcher and timer with a delivered Telegram message, and its first clean run. Shodan InternetDB may list 6881 for about a week after it closed.
 
 ## Owner actions
 
