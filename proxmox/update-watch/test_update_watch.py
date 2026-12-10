@@ -22,6 +22,11 @@ docker.io/linuxserver/radarr@sha256:def
 
 
 class UpdateWatchTests(unittest.TestCase):
+    def test_alert_text_is_ascii_for_telegram(self):
+        out = m.ascii_safe('Title\n\u2022 a 1.2\u21921.3, \u2026 \u00e9')
+        self.assertEqual(out, 'Title\n- a 1.2->1.3, ... ?')
+        out.encode('ascii')
+
     def test_parse_reads_packages_reboot_and_images(self):
         packages, reboot, images = m.parse(GUEST)
         self.assertEqual([p['name'] for p in packages], ['tailscale', 'docker-ce', 'containerd.io', 'dbus', 'vim'])
