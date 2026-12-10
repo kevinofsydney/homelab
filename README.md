@@ -26,7 +26,7 @@ For any coding agent, read [AGENTS.md](AGENTS.md), the [agent collaboration guid
 
 The GitHub repository is private. Continue keeping actual inventory and secrets outside Git. Source validation runs in GitHub Actions; see [validation and hardware acceptance](docs/validation.md) for what those checks prove and what must be tested on the Dell.
 
-The BinaryLane VPS that ran Hermes and the UFC agent was destroyed; their rebuild here is planned, not started. See the [rebuild handoff](agents/handoffs/ufc-hermes-rebuild.md).
+The BinaryLane VPS that ran Hermes was destroyed; Hermes was rebuilt here. See the [rebuild handoff](agents/handoffs/ufc-hermes-rebuild.md).
 
 See the [topology and resource diagram](docs/homelab-diagram.md) for current allocations and planned services.
 
