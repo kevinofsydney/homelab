@@ -1,0 +1,10 @@
+[Unit]
+Description=Check that nothing in the homelab is exposed to the internet by accident
+After=network-online.target pve-cluster.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/exposure-watch
+Nice=10
+TimeoutStartSec=10min

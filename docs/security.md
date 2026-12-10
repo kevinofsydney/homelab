@@ -12,3 +12,5 @@
 Production deployment, running-service upgrades, network/firewall changes, elevated installs and credential changes require explicit approval. See `agents/permissions.md`.
 
 The [crawler and botnet policy](bot-protection.md) defines required controls and acceptance tests before public ingress: keep household services private, authenticate users at the edge, prevent origin bypass, limit abusive workload and test emergency restrictions. These are deployment requirements, not evidence that live protections are active.
+
+Accidental exposure is checked separately. The [exposure audit](exposure-audit.md) records what the internet can reach, including router UPnP mappings, and the owner steps to close it. The [exposure watch](../proxmox/exposure-watch/README.md) repeats the automated checks daily and alerts on Telegram.

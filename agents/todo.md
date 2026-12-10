@@ -1,6 +1,6 @@
 # Open work
 
-Last updated: 2026-12-09. This is the actionable list for any agent picking up the project. It records what is left, why it matters, what evidence closes it and which approval is still missing. State, evidence and history live in [shared context](context.md); service plans live in [the roadmap](../docs/roadmap.md).
+Last updated: 2026-12-10. This is the actionable list for any agent picking up the project. It records what is left, why it matters, what evidence closes it and which approval is still missing. State, evidence and history live in [shared context](context.md); service plans live in [the roadmap](../docs/roadmap.md).
 
 Rules for maintaining this file:
 
@@ -24,6 +24,7 @@ Rules for maintaining this file:
 | 18 | Finish Immich monitoring: Kuma alerts and remaining checks | No alert exists for an Immich outage yet; Hermes triage itself is deployed | Owner actions in Kuma and Immich; stopping a container needs approval | ~20 min | Status path, tailnet grant and `/immich` deployed 2026-11-02; Kuma monitors, the optional queue key and acceptance checks 6 and 7 remain. See [Immich monitoring](../docs/immich-monitoring.md) |
 | 19 | Self-host n8n on a dedicated VM | The cloud plan's execution cap limits the scheduled workflows; moving keeps them running at no extra cost | Yes: VM, firewall, tailnet policy, NAS export, credentials and start each need approval | 1-2 weeks elapsed, about 4 h of owner time | VM staged and enrolled on the private network. Workflow migration still unverified. See [deployment evidence](../compose/n8n/README.md#deployment-evidence) |
 | 20 | Finish the media Phase 1 infrastructure audit | Size the proposed media guest against representative host peaks | Read-only audit authorised. Phase 2 requires separate authorisation | Depends on representative workload overlap | Proxmox inventory, Week history, thin-pool guard, authenticated NAS storage and export checks, and Plex folder checks passed. Representative overlap remains open. See [audit handoff](handoffs/media-phase-1-audit.md) |
+| 21 | Close the accidental internet exposure and install the exposure watch | Router UPnP lets a QNAP torrent client publish port 6881 to the internet; nothing alerts on new exposure | Yes: router, QNAP and Proxmox host changes | ~30 min owner time | Audited 2026-12-10; watch prepared, not installed. See [exposure audit](../docs/exposure-audit.md) |
 
 ## Detail
 
@@ -94,6 +95,12 @@ Closes when the cloud workflows run on the homelab VM, a restore from the QNAP b
 ### 20. Media Phase 1 infrastructure audit
 
 Closes when trusted host and NAS access, current inventory, representative resource headroom, thin-pool capacity and NAS export compatibility are verified and recorded in the [audit handoff](handoffs/media-phase-1-audit.md). Preserve existing library folders and keep Phase 2 pending owner authorisation.
+
+### 21. Internet exposure
+
+The 2026-12-10 audit found router UPnP on and TCP/UDP 6881 mapped to the QNAP by a torrent client (`libtorrent/1.2.18`). Shodan InternetDB lists the port as open on the home IPv4. Owner steps are in the [exposure audit](../docs/exposure-audit.md#owner-actions). Install the [exposure watch](../proxmox/exposure-watch/README.md#install) on the Proxmox host after approval.
+
+Closes when `exposure-watch --dry-run` on the host reports nothing exposed (InternetDB may lag up to a week), the router admin review in the audit is recorded, and the timer is enabled with a delivered Telegram message.
 
 ## Closed
 
