@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the Hermes VM updates nightly, before the host's 03:30 update and reboot window
+
+[Timer]
+OnCalendar=*-*-* 02:00:00 Australia/Sydney
+RandomizedDelaySec=10m
+# Catch up after the VM was off; the script only reboots between midnight and 07:00 Sydney.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,69 @@
+---
+# Owner decision 2026-12-10: nightly updates run as a root systemd timer, outside Hermes, so a
+# broken Hermes, gateway or model provider can't stop the fixes for it. Hermes only reports,
+# through a no-agent cron job that delivers the report script's output without a model.
+- name: Run Hermes VM updates from a systemd timer and report them through Hermes
+  hosts: hermes_agents
+  become: true
+  gather_facts: true
+  vars:
+    report_job_name: Nightly update report
+  tasks:
+    - name: Require the reviewed guest
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['hostname'] == 'hermes-agent'
+
+    - name: Install the update script
+      ansible.builtin.copy:
+        src: ../../scripts/hermes/nightly-update.py
+        dest: /usr/local/sbin/hermes-nightly-update
+        owner: root
+        group: root
+        mode: '0700'
+
+    - name: Install the update service and timer
+      ansible.builtin.copy:
+        src: "../../systemd/{{ item }}"
+        dest: "/etc/systemd/system/{{ item }}"
+        owner: root
+        group: root
+        mode: '0644'
+      loop: [hermes-nightly-update.service, hermes-nightly-update.timer]
+
+    - name: Enable the nightly update
+      ansible.builtin.systemd_service:
+        name: hermes-nightly-update.timer
+        enabled: true
+        state: started
+        daemon_reload: true
+
+    - name: Install the report script where Hermes runs job scripts
+      ansible.builtin.copy:
+        src: ../../scripts/hermes/nightly-update-report.py
+        dest: /home/hermes/.hermes/scripts/nightly-update-report.py
+        owner: hermes
+        group: hermes
+        mode: '0644'
+        directory_mode: '0755'
+
+    - name: List Hermes cron jobs
+      ansible.builtin.command:
+        argv: [/usr/sbin/runuser, -l, hermes, -c, hermes cron list --all]
+      register: hermes_cron_jobs
+      changed_when: false
+
+    - name: Create the report job (no model; empty output sends nothing)
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/runuser
+          - -l
+          - hermes
+          - -c
+          - >-
+            hermes cron create '50 2 * * *' --name '{{ report_job_name }}'
+            --script nightly-update-report.py --no-agent --no-wrap-response
+            --deliver telegram --timezone Australia/Sydney
+      when:
+        - report_job_name not in hermes_cron_jobs.stdout
+        - not ansible_check_mode
