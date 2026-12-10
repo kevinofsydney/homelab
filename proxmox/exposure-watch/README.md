@@ -32,9 +32,11 @@ Alerts name the home connection as "Home IPv4" or "Home IPv6" rather than printi
 
 ## Install
 
-Not yet installed. Installing it is a change to the running host, so it needs the owner's approval. Run these from this directory on the Proxmox host:
+Not yet installed. Installing it is a change to the running host, so it needs the owner's approval. The Proxmox host has no `git`, so fetch the files with `curl` in the host shell:
 
 ```bash
+mkdir -p /root/exposure-watch-src && cd /root/exposure-watch-src
+for f in exposure-watch.py exposure-watch-subject.txt.hbs exposure-watch-body.txt.hbs exposure-watch.service exposure-watch.timer; do curl -fsSLO "https://raw.githubusercontent.com/kevinofsydney/homelab/main/proxmox/exposure-watch/$f"; done
 install -m 0755 exposure-watch.py /usr/local/sbin/exposure-watch
 install -d /etc/pve/notification-templates/default
 cp exposure-watch-subject.txt.hbs exposure-watch-body.txt.hbs /etc/pve/notification-templates/default/
