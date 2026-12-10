@@ -1,0 +1,21 @@
+{
+  "apps": [
+    {
+      "name": "media",
+      "compose_dir": "/opt/homelab/compose/media",
+      "compose": ["docker", "compose", "--project-name", "homelab-media",
+                  "--project-directory", "/opt/homelab/compose/media",
+                  "--env-file", "/opt/homelab/compose/media/.env",
+                  "-f", "/opt/homelab/compose/media/compose.yml"],
+      "deploy": ["/usr/bin/bash", "/opt/homelab/scripts/deploy-media.sh", "--apply"],
+      "services": {
+        "radarr": {"track": "docker.io/linuxserver/radarr:latest", "data": "/config",
+                   "backup": ["*.db", "*.db-wal", "*.db-shm", "config.xml"]},
+        "sonarr": {"track": "docker.io/linuxserver/sonarr:latest", "data": "/config",
+                   "backup": ["*.db", "*.db-wal", "*.db-shm", "config.xml"]},
+        "prowlarr": {"track": "docker.io/linuxserver/prowlarr:latest", "data": "/config",
+                     "backup": ["*.db", "*.db-wal", "*.db-shm", "config.xml"]}
+      }
+    }
+  ]
+}

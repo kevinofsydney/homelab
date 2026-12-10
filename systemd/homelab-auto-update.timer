@@ -1,0 +1,10 @@
+[Unit]
+Description=Update low-risk app images every Sunday morning, after the host's update window
+
+[Timer]
+OnCalendar=Sun *-*-* 04:30:00 Australia/Sydney
+RandomizedDelaySec=15m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

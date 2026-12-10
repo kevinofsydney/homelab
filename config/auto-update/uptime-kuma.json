@@ -1,0 +1,17 @@
+{
+  "apps": [
+    {
+      "name": "uptime-kuma",
+      "compose_dir": "/opt/homelab/compose/uptime-kuma",
+      "compose": ["docker", "compose",
+                  "--project-directory", "/opt/homelab/compose/uptime-kuma",
+                  "--env-file", "/opt/homelab/compose/uptime-kuma/.env",
+                  "-f", "/opt/homelab/compose/uptime-kuma/compose.yml"],
+      "deploy": ["/opt/homelab/scripts/deploy-uptime-kuma.sh", "--apply"],
+      "services": {
+        "uptime-kuma": {"track": "louislam/uptime-kuma:2", "data": "/app/data",
+                        "backup": ["kuma.db", "kuma.db-wal", "kuma.db-shm", "db-config.json"]}
+      }
+    }
+  ]
+}
