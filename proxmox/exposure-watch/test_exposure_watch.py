@@ -22,6 +22,11 @@ MAPS = [
 
 
 class ExposureWatchTests(unittest.TestCase):
+    def test_alert_text_is_ascii_for_telegram(self):
+        out = m.ascii_safe('Title\n\u2022 a 1.2\u21921.3, \u2026 \u00e9')
+        self.assertEqual(out, 'Title\n- a 1.2->1.3, ... ?')
+        out.encode('ascii')
+
     def test_guest_parse_keeps_only_global_ipv6_and_enabled_funnel(self):
         v6, funnel = m.parse_guest(GUEST)
         # 2001:db8::/32 is documentation space, which Python does not treat as global.

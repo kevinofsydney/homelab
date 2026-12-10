@@ -226,6 +226,17 @@ def build_findings(state: dict, now: int, grace: bool = True) -> tuple[list[str]
     return lines, still_seen
 
 
+ASCII = {'\u2022': '-', '\u2192': '->', '\u2026': '...', '\u2014': '-', '\u2013': '-'}
+
+
+def ascii_safe(text: str) -> str:
+    """Proxmox's notifier double-encodes UTF-8 on the way to Telegram ('\u2022' arrives as mojibake),
+    so alerts are sent as plain ASCII."""
+    for char, repl in ASCII.items():
+        text = text.replace(char, repl)
+    return text.encode('ascii', 'replace').decode('ascii')
+
+
 def send(message: str) -> None:
     subprocess.run(
         ['perl', '-MPVE::Notify', '-e',
@@ -251,7 +262,7 @@ def main() -> int:
         print(f'(would send: {due})')
         return 0
     if due:
-        send(message[:3500])
+        send(ascii_safe(message)[:3500])
         state.update(last_signature=signature, last_sent=now)
     elif not lines:
         state.update(last_signature='', last_sent=0)

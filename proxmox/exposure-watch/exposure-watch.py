@@ -283,6 +283,17 @@ def build_findings() -> list[str]:
     return lines
 
 
+ASCII = {'\u2022': '-', '\u2192': '->', '\u2026': '...', '\u2014': '-', '\u2013': '-'}
+
+
+def ascii_safe(text: str) -> str:
+    """Proxmox's notifier double-encodes UTF-8 on the way to Telegram ('\u2022' arrives as mojibake),
+    so alerts are sent as plain ASCII."""
+    for char, repl in ASCII.items():
+        text = text.replace(char, repl)
+    return text.encode('ascii', 'replace').decode('ascii')
+
+
 def send(message: str) -> None:
     subprocess.run(
         ['perl', '-MPVE::Notify', '-e',
@@ -323,7 +334,7 @@ def main() -> int:
         print(f'(would send: {bool(message)})')
         return 0
     if message:
-        send(message[:3500])
+        send(ascii_safe(message)[:3500])
     STATE.parent.mkdir(parents=True, exist_ok=True)
     STATE.write_text(json.dumps(new_state, indent=1))
     return 0

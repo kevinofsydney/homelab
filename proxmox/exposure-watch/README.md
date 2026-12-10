@@ -30,9 +30,9 @@ Alerts name the home connection as "Home IPv4" or "Home IPv6" rather than printi
 - **Expected exposures** can be listed in `/etc/exposure-watch/allow.json`, e.g. `{"ports": [32400], "upnp": ["Plex Media Server"]}`. Keep this file on the host only. It is not tracked.
 - **State** (the last alert) is in `/var/lib/exposure-watch/state.json`.
 
-## Install
+## Install (done 2026-12-10)
 
-Not yet installed. Installing it is a change to the running host, so it needs the owner's approval. The Proxmox host has no `git`, so fetch the files with `curl` in the host shell:
+Installed by the owner on 2026-12-10. The first run delivered a Telegram alert for the stale Shodan listing of 6881. To reinstall or update, run these in the host shell. The Proxmox host has no `git`, so fetch the files with `curl` in the host shell:
 
 ```bash
 mkdir -p /root/exposure-watch-src && cd /root/exposure-watch-src
