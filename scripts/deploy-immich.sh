@@ -34,7 +34,12 @@ for path in postgres thumbs model-cache; do
   fstype="$(findmnt --target "$IMMICH_LOCAL_ROOT/$path" --noheadings --raw --output FSTYPE)"
   [[ "$fstype" == ext4 || "$fstype" == xfs || "$fstype" == btrfs ]] || { echo "Not local storage: $path" >&2; exit 1; }
 done
-docker compose --project-directory "$dir" --env-file "$envfile" -f "$dir/compose.yml" config --quiet
+compose_args=(--project-directory "$dir" --env-file "$envfile" -f "$dir/compose.yml")
+# Image chosen by the daily auto-updater (scripts/auto-update-images.py); keeps it after a reboot.
+if [[ -f "$dir/auto-update.yml" ]]; then
+  compose_args+=(-f "$dir/auto-update.yml")
+fi
+docker compose "${compose_args[@]}" config --quiet
 echo 'PASS: NAS identity, local directories, private bind and Compose configuration.'
 if [[ "${1:-}" != '--apply' ]]; then echo 'PLAN ONLY.'; exit 0; fi
-docker compose --project-directory "$dir" --env-file "$envfile" -f "$dir/compose.yml" up -d
+docker compose "${compose_args[@]}" up -d

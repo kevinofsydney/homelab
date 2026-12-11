@@ -1,6 +1,7 @@
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -32,10 +33,90 @@ class OverrideTests(unittest.TestCase):
         for path in (ROOT / "config" / "auto-update").glob("*.json"):
             config = json.loads(path.read_text())
             for app in config["apps"]:
-                self.assertTrue(app["compose_dir"].startswith("/opt/homelab/compose/"))
-                for service in app["services"].values():
-                    self.assertIn(":", service["track"].split("/")[-1])
-                    self.assertTrue(service["data"].startswith("/"))
+                self.assertTrue(app["compose_dir"].startswith("/opt/homelab/"))
+                self.assertEqual(app["deploy"][-1], "--apply")
+                for snap in app.get("snapshot", []):
+                    self.assertIn(snap["service"], self._compose_services(app))
+                    self.assertTrue(snap["path"].startswith("/"))
+                for name, service in app["services"].items():
+                    if "track" in service:
+                        self.assertIn(":", service["track"].split("/")[-1])
+                    else:
+                        self.assertNotIn(":", service["image"].split("/")[-1])
+                        if "same_version_as" in service:
+                            self.assertIn(service["same_version_as"], app["services"])
+                        else:
+                            self.assertIn(service["allow"], ("patch", "minor"))
+                    if "backup" in service:
+                        self.assertTrue(service["data"].startswith("/"))
+                    self.assertIn(name, self._compose_services(app))
+
+    @staticmethod
+    def _compose_services(app):
+        """Service names in the repository's compose file for this app."""
+        local = {"/opt/homelab/n8n": "compose/n8n"}.get(app["compose_dir"],
+                                                        app["compose_dir"].replace("/opt/homelab/", ""))
+        text = (ROOT / local / "compose.yml").read_text()
+        return {line.strip()[:-1] for line in text.splitlines()
+                if line.startswith("  ") and not line.startswith("   ") and line.rstrip().endswith(":")}
+
+
+class VersionTests(unittest.TestCase):
+    TAGS = ["v3.3.5", "v3.3.6", "v3.4.0", "v3.4.2", "v4.0.0", "v3.5.0-rc1", "release", "3.9.9", "commit-abc"]
+
+    def test_patch_is_taken_at_once_and_new_minor_waits(self):
+        seen = {}
+        tag, waiting = m.choose_version("v3.3.5", self.TAGS, "minor", 2, seen, now=1000.0)
+        self.assertEqual(tag, "v3.3.6")
+        self.assertEqual(waiting, ["v3.4.0", "v3.4.2"])
+        self.assertNotIn("v4.0.0", seen)  # majors are ignored entirely
+        tag, waiting = m.choose_version("v3.3.5", self.TAGS, "minor", 2, seen, now=1000.0 + 2 * 86400)
+        self.assertEqual((tag, waiting), ("v3.4.2", []))
+
+    def test_patch_policy_never_changes_minor(self):
+        tag, waiting = m.choose_version("v3.3.5", self.TAGS, "patch", 0, {}, now=0.0)
+        self.assertEqual((tag, waiting), ("v3.3.6", []))
+
+    def test_current_and_unversioned(self):
+        self.assertEqual(m.choose_version("3.6.1", ["3.6.0", "3.6.1", "latest"], "minor", 0, {}, 0.0), (None, []))
+        with self.assertRaises(RuntimeError):
+            m.choose_version("latest", self.TAGS, "minor", 0, {}, 0.0)
+
+    def test_tag_of(self):
+        self.assertEqual(m.tag_of("ghcr.io/immich-app/immich-server:v3.3.5@sha256:ab"), "v3.3.5")
+        self.assertEqual(m.tag_of("localhost:5000/app@sha256:ab"), None)
+        self.assertEqual(m.tag_of("n8nio/n8n:3.6.0"), "3.6.0")
+
+
+class RegistryTests(unittest.TestCase):
+    def test_registry_ref(self):
+        self.assertEqual(m.registry_ref("ghcr.io/paperless-ngx/paperless-ngx"),
+                         ("ghcr.io", "paperless-ngx/paperless-ngx"))
+        self.assertEqual(m.registry_ref("docker.io/n8nio/n8n"), ("registry-1.docker.io", "n8nio/n8n"))
+        self.assertEqual(m.registry_ref("valkey"), ("registry-1.docker.io", "library/valkey"))
+
+    def test_list_tags_follows_token_challenge_and_pages(self):
+        calls = []
+        responses = [
+            (401, {"WWW-Authenticate": 'Bearer realm="https://auth.example/token",service="reg"'}, b""),
+            (200, {}, b'{"token": "t"}'),
+            (200, {"Link": '</v2/org/app/tags/list?n=1000&last=b>; rel="next"'}, b'{"tags": ["a", "b"]}'),
+            (200, {}, b'{"tags": ["c"]}'),
+        ]
+
+        def fake_get(url, token=None):
+            calls.append((url, token))
+            return responses[len(calls) - 1]
+
+        with patch.object(m, "http_get", fake_get):
+            self.assertEqual(m.list_tags("ghcr.io/org/app"), ["a", "b", "c"])
+        self.assertIn("scope=repository%3Aorg%2Fapp%3Apull", calls[1][0])
+        self.assertEqual(calls[3], ("https://ghcr.io/v2/org/app/tags/list?n=1000&last=b", "t"))
+
+    def test_list_tags_refuses_plain_http_realm(self):
+        with patch.object(m, "http_get", lambda url, token=None: (401, {"WWW-Authenticate": 'Bearer realm="http://x"'}, b"")):
+            with self.assertRaises(RuntimeError):
+                m.list_tags("ghcr.io/org/app")
 
 
 class BackupTests(unittest.TestCase):
@@ -72,6 +153,81 @@ class DigestTests(unittest.TestCase):
         with patch.object(m, "docker_inspect", lambda *a: '["louislam/uptime-kuma@sha256:def"]'):
             self.assertEqual(m.repo_digest("sha256:id", "louislam/uptime-kuma:2"),
                              "louislam/uptime-kuma@sha256:def")
+
+
+class FlowTests(unittest.TestCase):
+    """update_app with Docker, the registry and the deploy script replaced by fakes."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.app = {
+            "name": "immich", "compose_dir": str(root), "compose": ["compose"], "deploy": ["deploy", "--apply"],
+            "snapshot": [{"service": "database", "path": "/var/lib/postgresql/data"}],
+            "services": {
+                "immich-server": {"image": "ghcr.io/x/server", "allow": "minor"},
+                "immich-machine-learning": {"image": "ghcr.io/x/ml", "same_version_as": "immich-server"},
+            },
+        }
+        self.commands, self.restored, self.healthy, self.ml_fails = [], [], True, False
+        (root / "auto-update.yml").write_text('{"services": {"immich-server": {"image": "old"}}}')
+
+        def check(app, service, spec, container, seen, now, chosen, result):
+            if service == "immich-machine-learning" and self.ml_fails:
+                raise RuntimeError("could not pull")
+            return {"service": service, "spec": spec, "container": container,
+                    "old": "v1.0.0", "new": "v1.0.1", "image": f"{service}:v1.0.1@sha256:n"}
+
+        def fake_run(cmd, check=False, timeout=900):
+            self.commands.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+
+        patches = [
+            patch.object(m, "BACKUP_DIR", root / "backups"),
+            patch.object(m, "deploy_check", lambda app: True),
+            patch.object(m, "container_of", lambda app, service: f"id-{service}"),
+            patch.object(m, "check_service", check),
+            patch.object(m, "mount_source", lambda container, path: Path("/srv/db")),
+            patch.object(m, "snapshot_dir", lambda source, dest: None),
+            patch.object(m, "restore_dir", lambda dest: self.restored.append(dest.name)),
+            patch.object(m, "run", fake_run),
+            patch.object(m, "wait_healthy", lambda app, services, timeout=0: [] if self.healthy else services[:1]),
+        ]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+        self.addCleanup(self.tmp.cleanup)
+
+    def override(self):
+        return m.read_override(Path(self.app["compose_dir"]) / "auto-update.yml")
+
+    def test_healthy_update_pins_both_images(self):
+        result = m.update_app(self.app, "20261211T000000Z", dry_run=False)
+        self.assertEqual(len(result["updated"]), 2)
+        self.assertIn(["compose", "stop"], self.commands)  # whole app stopped for the snapshot
+        self.assertEqual(self.override()["services"]["immich-machine-learning"]["image"],
+                         "immich-machine-learning:v1.0.1@sha256:n")
+
+    def test_unhealthy_update_restores_database_and_override(self):
+        self.healthy = False
+        result = m.update_app(self.app, "20261211T000000Z", dry_run=False)
+        self.assertEqual(result["updated"], [])
+        self.assertTrue(all("ROLLBACK ALSO FAILED" in f for f in result["failed"]))  # stays unhealthy in the fake
+        self.assertEqual(self.restored, ["database"])
+        self.assertEqual(self.override()["services"]["immich-server"]["image"], "old")
+
+    def test_companion_failure_holds_back_the_leader(self):
+        self.ml_fails = True
+        result = m.update_app(self.app, "20261211T000000Z", dry_run=False)
+        self.assertEqual(result["updated"], [])
+        self.assertTrue(any("held back" in f for f in result["failed"]))
+        self.assertEqual(self.commands, [])  # nothing stopped
+
+    def test_failed_deploy_check_changes_nothing(self):
+        with patch.object(m, "deploy_check", lambda app: False):
+            result = m.update_app(self.app, "20261211T000000Z", dry_run=False)
+        self.assertIn("deploy check failed", result["failed"][0])
+        self.assertEqual(self.commands, [])
 
 
 if __name__ == "__main__":

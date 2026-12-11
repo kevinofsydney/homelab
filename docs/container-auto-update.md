@@ -1,57 +1,88 @@
-# Weekly container auto-updates
+# Daily container auto-updates
 
-Owner decision 2026-12-10: low-risk apps update their container images automatically every week,
-with a health check and rollback. Riskier apps stay manual and are flagged by the host's daily
-`update-watch` alert.
+Owner decisions: 2026-12-10, low-risk apps update weekly with a health check and rollback;
+2026-12-11, every app updates automatically, daily, optimised for speed because vulnerabilities
+are exploited within days of disclosure. Majors and the databases' own images stay manual.
 
-| App | VM | Tracked tag | Why it is automatic |
+| App | VM | Follows | Before updating |
 | --- | --- | --- | --- |
-| Radarr, Sonarr, Prowlarr | media | `linuxserver/<app>:latest` | Frequent, routine releases; small SQLite state that is backed up first |
-| Uptime Kuma | home-services | `louislam/uptime-kuma:2` | Stays on major version 2; one SQLite database |
+| Radarr, Sonarr, Prowlarr | media | `linuxserver/<app>:latest` | Copies SQLite databases and `config.xml` |
+| Uptime Kuma | home-services | `louislam/uptime-kuma:2` | Copies its SQLite database |
+| Paperless-ngx | home-services | `ghcr.io/paperless-ngx/paperless-ngx` versions | Stops the app; copies the PostgreSQL and data directories |
+| Immich (server and machine learning together) | immich | `ghcr.io/immich-app/immich-server` versions | Stops the app; copies the PostgreSQL directory |
+| n8n (and its relay, same image) | n8n | `docker.io/n8nio/n8n` versions | Copies the SQLite database |
 
-Manual on purpose: Immich (breaking releases, server and machine-learning images must match),
-PostgreSQL and Valkey (major upgrades need a data migration), n8n (changes can alter workflow
-behaviour), Paperless, Seerr and qBittorrent (not yet reviewed for unattended updates; add them
-to the VM's config when ready).
+**Version policy** for apps that follow versions (`allow: minor`, `minor_wait_days: 2`):
+
+- A new **patch** (3.3.5 -> 3.3.6) is installed at the next run, within a day of release.
+- A new **minor** (3.3 -> 3.4) is installed once the updater has seen it for 2 days, so a broken
+  release is usually followed by its fix first. Note that "seen" starts at the updater's first
+  run, so releases that already exist at install time also wait 2 days.
+- A new **major** is never installed automatically. `update-watch` keeps reporting it; upgrade
+  by hand after reading the release notes.
+- Only plain `x.y.z` tags count (with or without a leading `v`), never `-rc`, `latest` or build
+  tags. n8n publishes pre-release ("beta") versions under plain tags, so the n8n VM follows
+  whatever n8n tags next, as the instance already runs the beta line.
+
+Manual on purpose: PostgreSQL and Valkey images (major upgrades need a data migration), Seerr and
+qBittorrent (not yet reviewed).
 
 ## How it works
 
-`homelab-auto-update.timer` (Sundays 04:30 Sydney, up to 15 minutes later, `Persistent=true`)
+`homelab-auto-update.timer` (daily 04:30 Sydney, up to 15 minutes later, `Persistent=true`)
 runs `/usr/local/sbin/homelab-auto-update` (source `scripts/auto-update-images.py`) as root with
-`/etc/homelab-auto-update.json` (source `config/auto-update/<vm>.json`). For each service it pulls
-the tracked tag. When that tag points at a new image it:
+`/etc/homelab-auto-update.json` (source `config/auto-update/<vm>.json`). For each app it:
 
-1. stops the service and copies its SQLite databases and config file to
-   `/var/backups/homelab-auto-update/<service>/<UTC time>/` (the last 4 are kept);
-2. pins the new digest in `<compose dir>/auto-update.yml`, which `deploy-media.sh` and
-   `deploy-uptime-kuma.sh` layer over the reviewed `compose.yml`, so a reboot keeps it;
-3. runs the deploy script (mount and storage checks included) and waits up to 5 minutes for each
-   updated container to report healthy;
-4. on failure, stops the updated services, restores the copied files and the previous
+1. runs the deploy script **without** `--apply`. If its checks fail (NAS mount missing, secret
+   files or `.env` placeholders), the app is skipped and nothing is stopped;
+2. finds the next image: pulls the moving tag, or lists the registry's tags anonymously and
+   applies the version policy. Companion images (`same_version_as`) take the leader's version;
+   if one of them cannot be pulled, none of the group moves;
+3. stops the updated services, or the whole app when it lists `snapshot` directories, and
+   copies the state to `/var/backups/homelab-auto-update/` (`<service>/<UTC time>/` for
+   files, `snapshots/<app>/<UTC time>/` for directories; `keep_backups` runs are kept, 4 by
+   default, 2 for Immich, 3 for Paperless). A snapshot needs its size plus 1 GiB free, or the
+   update is skipped and the app restarted unchanged;
+4. pins the new image (`repo:tag@sha256:...`) in `<compose dir>/auto-update.yml`, which every
+   deploy script layers over the reviewed `compose.yml`, so a reboot keeps it;
+5. runs the deploy script and waits for each updated container to report healthy (5 minutes by
+   default, `health_timeout` 10 minutes for n8n and Paperless and 15 for Immich, which migrates
+   its database on start);
+6. on failure, stops the app, restores the copied files and directories and the previous
    `auto-update.yml`, and deploys again.
 
-It writes `/var/lib/homelab-auto-update/report.json`. The Proxmox host's `update-watch` (daily
-09:30) reads that file through the guest agent and adds "auto-updated ..." for a run in the last
-day and "auto-update FAILED ..." for a rollback in the last week to its Telegram alert. The VMs
-need no credentials to report.
+It writes `/var/lib/homelab-auto-update/report.json` (`updated`, `failed`, `waiting`) and
+remembers when it first saw each version in `seen.json` next to it. The Proxmox host's
+`update-watch` (daily 09:30) reads the report through the guest agent and adds "auto-updated
+..." for a run in the last day and "auto-update FAILED ..." for a rollback in the last week to its
+Telegram alert. The VMs need no credentials: the registry tag lists are public.
 
-The repo's `compose.yml` digests are the reviewed baseline; `auto-update.yml` on the VM is the
-running truth. To return to the baseline, delete `auto-update.yml` and run the deploy script.
+The repo's `compose.yml` digests (and Paperless's `PAPERLESS_IMAGE` in `.env`) are the
+reviewed baseline; `auto-update.yml` on the VM is the running truth. To return to the baseline,
+delete `auto-update.yml` and run the deploy script. Bump the baseline in the repo from time to
+time so a rebuilt VM does not start far behind.
+
+**What the health check cannot catch:** a release that starts and reports healthy but behaves
+differently (an n8n node change, an Immich feature regression). Roll that back by hand (below).
 
 ## Operate
 
-- Dry run (pulls and compares only): `sudo homelab-auto-update --dry-run`
+- Dry run (checks, lists and pulls only): `sudo homelab-auto-update --dry-run`
 - Run now: `sudo systemctl start homelab-auto-update`; logs: `journalctl -u homelab-auto-update`
 - Pause: `sudo systemctl disable --now homelab-auto-update.timer`
-- Manual restore of a bad update that passed its health check: stop the app, copy the files from
-  the newest backup folder back into its data directory, delete the service's entry from
-  `auto-update.yml`, and run the deploy script.
+- Hold one app on its version: remove its app (or service) from `/etc/homelab-auto-update.json`.
+- Manual restore of a bad update that passed its health check: stop the app (`docker compose
+  ... stop`), copy the newest backup back (`cp -a` from `snapshots/<app>/<time>/<service>/data/.`
+  into the emptied directory, or the files from `<service>/<time>/`), delete the service's
+  entry from `auto-update.yml`, and run the deploy script.
 
 ## Install on a VM
 
-From a checkout of this repository on the operator machine, for `<vm>` = `media` or
-`uptime-kuma`, copy `scripts/auto-update-images.py`, `config/auto-update/<vm>.json`,
-`systemd/homelab-auto-update.{service,timer}` and the updated deploy script to the VM, then:
+From a checkout of this repository on the operator machine, for `<vm>` = `media`,
+`home-services`, `immich` or `n8n`, copy `scripts/auto-update-images.py`,
+`config/auto-update/<vm>.json`, `systemd/homelab-auto-update.{service,timer}` and the VM's
+updated deploy scripts (`deploy-media.sh`; `deploy-uptime-kuma.sh` and `deploy-paperless.sh`;
+`deploy-immich.sh`; `deploy-n8n.sh` to `/opt/homelab/n8n/`) to the VM, then:
 
 ```bash
 sudo install -o root -g root -m 0700 auto-update-images.py /usr/local/sbin/homelab-auto-update
@@ -60,3 +91,6 @@ sudo install -o root -g root -m 0644 homelab-auto-update.service homelab-auto-up
 sudo systemctl daemon-reload && sudo systemctl enable --now homelab-auto-update.timer
 sudo homelab-auto-update --dry-run
 ```
+
+Listing Immich's machine-learning tags takes about a minute and a half (the registry holds over
+200,000 build tags); the other apps take seconds.

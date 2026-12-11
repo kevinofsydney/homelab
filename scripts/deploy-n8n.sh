@@ -24,9 +24,14 @@ for name in telegram_bot_token relay_shared_secret; do
   [[ $(stat -c '%u %a' "$file") == '1000 400' ]] || { echo "$file must be owned by UID 1000 with mode 0400" >&2; exit 2; }
 done
 
-docker compose --project-directory "$dir" --env-file "$envfile" -f "$compose" config --quiet
+compose_args=(--project-directory "$dir" --env-file "$envfile" -f "$compose")
+# Image chosen by the daily auto-updater (scripts/auto-update-images.py); keeps it after a reboot.
+if [[ -f "$dir/auto-update.yml" ]]; then
+  compose_args+=(-f "$dir/auto-update.yml")
+fi
+docker compose "${compose_args[@]}" config --quiet
 echo 'PLAN: pinned n8n plus Telegram relay; local SSD data, loopback-only port 5678, restart unless-stopped.'
 [[ "${1:-}" == --apply ]] || { echo 'PLAN ONLY; no containers started.'; exit 0; }
 systemctl is-active --quiet docker.service || { echo 'Docker daemon is not running; review network approval first' >&2; exit 2; }
-docker compose --project-directory "$dir" --env-file "$envfile" -f "$compose" up -d
-docker compose --project-directory "$dir" --env-file "$envfile" -f "$compose" ps
+docker compose "${compose_args[@]}" up -d
+docker compose "${compose_args[@]}" ps
