@@ -113,6 +113,20 @@ class RegistryTests(unittest.TestCase):
         self.assertIn("scope=repository%3Aorg%2Fapp%3Apull", calls[1][0])
         self.assertEqual(calls[3], ("https://ghcr.io/v2/org/app/tags/list?n=1000&last=b", "t"))
 
+    def test_list_tags_waits_and_retries_when_rate_limited(self):
+        responses = [(429, {"Retry-After": "7"}, b""), (200, {}, b'{"tags": ["a"]}')]
+        sleeps = []
+        with patch.object(m, "http_get", lambda url, token=None: responses.pop(0)), \
+             patch.object(m.time, "sleep", sleeps.append):
+            self.assertEqual(m.list_tags("ghcr.io/org/app"), ["a"])
+        self.assertEqual(sleeps, [7])
+
+    def test_list_tags_gives_up_after_repeated_rate_limits(self):
+        with patch.object(m, "http_get", lambda url, token=None: (429, {}, b"")), \
+             patch.object(m.time, "sleep", lambda s: None):
+            with self.assertRaises(RuntimeError):
+                m.list_tags("ghcr.io/org/app")
+
     def test_list_tags_refuses_plain_http_realm(self):
         with patch.object(m, "http_get", lambda url, token=None: (401, {"WWW-Authenticate": 'Bearer realm="http://x"'}, b"")):
             with self.assertRaises(RuntimeError):

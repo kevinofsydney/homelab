@@ -49,6 +49,7 @@ SEEN_FILE = STATE_DIR / "seen.json"
 BACKUP_DIR = Path("/var/backups/homelab-auto-update")
 KEEP_BACKUPS = 4
 HEALTH_TIMEOUT = 300
+RATE_LIMIT_RETRIES = 5  # registry 429s, waiting up to 5 minutes each
 FREE_SPACE_MARGIN = 1 << 30  # keep 1 GiB free after a snapshot
 VERSION_TAG = re.compile(r"^(v?)(\d+)\.(\d+)\.(\d+)$")
 
@@ -183,8 +184,15 @@ def list_tags(image: str) -> list[str]:
     url = f"https://{host}/v2/{repo}/tags/list?n=1000"
     token = None
     tags: list[str] = []
+    retries = 0
     for _ in range(1000):  # Immich lists tens of thousands of build tags
         status, headers, body = http_get(url, token)
+        if status in (429, 503) and retries < RATE_LIMIT_RETRIES:
+            # Rate limited: wait as asked (bounded), then retry the same page.
+            retries += 1
+            wait = headers.get("Retry-After", "")
+            time.sleep(min(int(wait) if wait.isdigit() else 30 * retries, 300))
+            continue
         if status == 401 and token is None:
             challenge = bearer_challenge(headers.get("WWW-Authenticate", ""))
             realm = challenge.get("realm", "")
