@@ -92,5 +92,9 @@ sudo systemctl daemon-reload && sudo systemctl enable --now homelab-auto-update.
 sudo homelab-auto-update --dry-run
 ```
 
+Enabling the timer where an older weekly timer existed can start a run at once: `Persistent=true`
+catches up today's missed 04:30. Registry rate limits (HTTP 429/503) are waited out and retried
+up to 5 times.
+
 Listing Immich's machine-learning tags takes about a minute and a half (the registry holds over
 200,000 build tags); the other apps take seconds.

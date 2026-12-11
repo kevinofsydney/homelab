@@ -83,7 +83,7 @@ Record dated evidence for each step here and in [`agents/context.md`](../../agen
 **2026-12-09 (later, owner approved starting n8n):** steps 3 and 7, n8n only.
 - Installed the repository's `compose.yml`, `telegram-relay.mjs` and `deploy-n8n.sh` on the VM (root-owned); SHA-256 sums match the repository.
 - Pulled the pinned 3.6.0 image. `id -u` is 1000, `n8n --version` is 3.6.0 and Node has `fetch`.
-- Started the `n8n` service alone with `docker compose up -d n8n`. `deploy-n8n.sh` still refuses, by design, because the relay's bot token file is missing and `.env` still has the `N8N_BACKUP_SOURCE` placeholder. The relay starts after the token is placed and the router is imported.
+- Started the `n8n` service alone with `docker compose up -d n8n`. `deploy-n8n.sh` still refuses, by design, because the relay's bot token file is missing and `.env` still has the `N8N_BACKUP_SOURCE` placeholder. (Since 2026-12-11 the `N8N_BACKUP_SOURCE` placeholder no longer blocks `deploy-n8n.sh`; `backup-n8n.sh` still requires it.) The relay starts after the token is placed and the router is imported.
 - The container is healthy. Loopback `/healthz` returned 200, port 5678 listens on 127.0.0.1 only, a request to the VM's LAN address on 5678 was refused, and `/healthz` through `tailscale serve` returned 200 from the operator device. Database migrations ran on first start, and the encryption key file exists in the data directory. The owner copies it next (step 8).
 
 **Not yet verified:** firewall and service behaviour after a reboot, n8n start and owner setup, backups, restore, the relay end to end, and every later step.
