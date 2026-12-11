@@ -1,5 +1,5 @@
 [Unit]
-Description=Weekly container image updates for low-risk apps, with health check and rollback
+Description=Daily container image updates with backup, health check and rollback
 Wants=network-online.target
 After=network-online.target docker.service
 

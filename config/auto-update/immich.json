@@ -1,0 +1,22 @@
+{
+  "apps": [
+    {
+      "name": "immich",
+      "compose_dir": "/opt/homelab/compose/immich",
+      "compose": ["docker", "compose",
+                  "--project-directory", "/opt/homelab/compose/immich",
+                  "--env-file", "/opt/homelab/compose/immich/.env",
+                  "-f", "/opt/homelab/compose/immich/compose.yml"],
+      "deploy": ["/usr/bin/bash", "/opt/homelab/scripts/deploy-immich.sh", "--apply"],
+      "snapshot": [{"service": "database", "path": "/var/lib/postgresql/data"}],
+      "keep_backups": 2,
+      "health_timeout": 900,
+      "services": {
+        "immich-server": {"image": "ghcr.io/immich-app/immich-server", "allow": "minor",
+                          "minor_wait_days": 2},
+        "immich-machine-learning": {"image": "ghcr.io/immich-app/immich-machine-learning",
+                                    "same_version_as": "immich-server"}
+      }
+    }
+  ]
+}
