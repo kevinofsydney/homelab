@@ -12,8 +12,10 @@
       "keep_backups": 2,
       "health_timeout": 900,
       "services": {
+        "database": {"track": "ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0"},
+        "redis": {"track": "docker.io/valkey/valkey:9"},
         "immich-server": {"image": "ghcr.io/immich-app/immich-server", "allow": "minor",
-                          "minor_wait_days": 2},
+                          "minor_wait_days": 1},
         "immich-machine-learning": {"image": "ghcr.io/immich-app/immich-machine-learning",
                                     "same_version_as": "immich-server"}
       }

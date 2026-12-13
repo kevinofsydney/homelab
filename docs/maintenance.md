@@ -1,5 +1,7 @@
 # Controlled maintenance
 
+**Current policy (2026-12-13)** — See [coordinated maintenance](../proxmox/fleet/README.md) for active timers, deployment and rollback.
+
 Initial deployment and maintenance are separate. Do not turn an issue label, Telegram request or image release into an automatic production update.
 
 For a Paperless update:
@@ -12,7 +14,7 @@ For a Paperless update:
 
 For the development VM, use versioned CLI installs and preserve previous local package versions until a test run passes. Proxmox and network changes require their own reviewed change plan and a current host backup. Updates may require manual intervention; no script promises a universal rollback.
 
-## Automatic package updates
+## Historical two-guest package policy (superseded)
 
 Both guests use Ubuntu's shipped `unattended-upgrades`, driven by `apt-daily.timer` (index refresh) and `apt-daily-upgrade.timer` (install), with `/etc/apt/apt.conf.d/20auto-upgrades` enabling both. Drop-ins under `/etc/systemd/system/*.timer.d/` retime them to 02:30 and 03:00 `Australia/Sydney`; the guests keep `Etc/UTC` clocks and systemd resolves the timezone name, so the local hour holds across daylight saving.
 

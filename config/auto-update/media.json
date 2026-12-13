@@ -8,12 +8,16 @@
                   "--env-file", "/opt/homelab/compose/media/.env",
                   "-f", "/opt/homelab/compose/media/compose.yml"],
       "deploy": ["/usr/bin/bash", "/opt/homelab/scripts/deploy-media.sh", "--apply"],
+      "snapshot": [{"service": "seerr", "path": "/app/config"},
+                   {"service": "qbittorrent", "path": "/config"}],
       "services": {
-        "radarr": {"track": "docker.io/linuxserver/radarr:latest", "data": "/config",
+        "seerr": {"track": "ghcr.io/seerr-team/seerr:latest", "major": 3},
+        "qbittorrent": {"track": "docker.io/linuxserver/qbittorrent:latest", "major": 5},
+        "radarr": {"major": 7, "track": "docker.io/linuxserver/radarr:latest", "data": "/config",
                    "backup": ["*.db", "*.db-wal", "*.db-shm", "config.xml"]},
-        "sonarr": {"track": "docker.io/linuxserver/sonarr:latest", "data": "/config",
+        "sonarr": {"major": 4, "track": "docker.io/linuxserver/sonarr:latest", "data": "/config",
                    "backup": ["*.db", "*.db-wal", "*.db-shm", "config.xml"]},
-        "prowlarr": {"track": "docker.io/linuxserver/prowlarr:latest", "data": "/config",
+        "prowlarr": {"major": 3, "track": "docker.io/linuxserver/prowlarr:latest", "data": "/config",
                      "backup": ["*.db", "*.db-wal", "*.db-shm", "config.xml"]}
       }
     }

@@ -180,6 +180,17 @@ def http_get(url: str, token: str | None = None) -> tuple[int, dict, bytes]:
 
 
 def list_tags(image: str) -> list[str]:
+    if image == "ghcr.io/immich-app/immich-server":
+        # The registry also lists hundreds of thousands of CI builds. Resolve stable
+        # releases first, then require both actual images before stopping anything.
+        status, _, raw = http_get("https://api.github.com/repos/immich-app/immich/releases?per_page=60")
+        if status != 200:
+            raise RuntimeError(f"Immich releases unavailable (HTTP {status})")
+        tags = [r["tag_name"] for r in json.loads(raw)
+                if not r["draft"] and not r["prerelease"] and parse_version(r["tag_name"])]
+        if not tags:
+            raise RuntimeError("no stable Immich tags")
+        return tags
     host, repo = registry_ref(image)
     url = f"https://{host}/v2/{repo}/tags/list?n=1000"
     token = None
@@ -359,6 +370,9 @@ def check_service(app: dict, service: str, spec: dict, container: str | None, se
         ref = running_ref.split("@")[0]
         old = describe(running_id, ref if ":" in ref.split("/")[-1] else spec["track"])
         new = describe(new_id, spec["track"])
+        if "major" in spec and not re.match(rf"^v?{spec['major']}[.]", new):
+            result["waiting"].append(f"{service}: review major or unknown release {new}")
+            return None
         if old == new:  # a rebuild of the same version
             old, new = f"{old} ({running_id[7:19]})", f"{new} ({new_id[7:19]})"
         return {"service": service, "spec": spec, "container": container,
@@ -423,6 +437,10 @@ def update_app(app: dict, stamp: str, dry_run: bool, seen: dict | None = None,
     for c in held:
         result["failed"].append(f"{c['service']} {c['old']} -> {c['new']}: held back, a companion image failed")
     candidates = [c for c in candidates if c not in held]
+    rejected = seen.setdefault("_rejected", {})
+    if any(c["image"] in rejected for c in candidates):
+        result["failed"].append(f"{app['name']}: paused after rollback, review rejected image")
+        return result
     if not candidates or dry_run:
         result["updated"] = [f"{c['service']} {c['old']} -> {c['new']} (dry run)" for c in candidates] if dry_run else []
         return result
@@ -431,6 +449,8 @@ def update_app(app: dict, stamp: str, dry_run: bool, seen: dict | None = None,
     watched = [c["service"] for c in candidates if c["container"]]
     snapshots = [(snap["service"], mount_source(container_of(app, snap["service"]) or "", snap["path"]))
                  for snap in app.get("snapshot", [])]
+    if snapshots:
+        watched = list(services)
     BACKUP_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
     stop = [*app["compose"], "stop"] if snapshots else [*app["compose"], "stop", *watched]
     run(stop, check=True)
@@ -454,8 +474,12 @@ def update_app(app: dict, stamp: str, dry_run: bool, seen: dict | None = None,
     previous = read_override(override_path) if override_path.exists() else None
     write_override(override_path, with_images(previous or {}, {c["service"]: c["image"] for c in candidates}))
     timeout = app.get("health_timeout", HEALTH_TIMEOUT)
-    deployed = run(app["deploy"], timeout=900).returncode == 0
-    unhealthy = wait_healthy(app, watched, timeout) if deployed else watched
+    try:
+        deployed = run(app["deploy"], timeout=900).returncode == 0
+        unhealthy = wait_healthy(app, watched, timeout) if deployed else watched
+    except Exception as exc:
+        print(f"deploy or health check failed: {exc}", flush=True)
+        unhealthy = watched
 
     if not unhealthy:
         result["updated"] = [f"{c['service']} {c['old']} -> {c['new']}" for c in candidates]
@@ -467,8 +491,10 @@ def update_app(app: dict, stamp: str, dry_run: bool, seen: dict | None = None,
         return result
 
     # Roll back every service updated in this run: the app's services start together.
-    run([*app["compose"], "stop"] if snapshots else [*app["compose"], "stop", *names])
+    for c in candidates:
+        rejected[c["image"]] = stamp
     try:
+        run([*app["compose"], "stop"] if snapshots else [*app["compose"], "stop", *names], check=True)
         for c in candidates:
             if "backup" in c:
                 restore_files(c["backup"])
@@ -496,6 +522,14 @@ def main() -> int:
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     seen = json.loads(SEEN_FILE.read_text()) if SEEN_FILE.exists() else {}
     report = {"finished_at": None, "updated": [], "failed": [], "waiting": []}
+    scan = Path("/var/lib/homelab-fleet/scan.json")
+    if scan.exists() and time.time() - scan.stat().st_mtime < 36 * 3600:
+        findings = json.loads(scan.read_text())["findings"]
+        for app in config["apps"]:
+            for name, spec in app["services"].items():
+                if any(v[0] == "exploited" for v in findings.get(name, {}).values()):
+                    leader = spec.get("same_version_as", name)
+                    app["services"][leader]["minor_wait_days"] = 0
     for app in config["apps"]:
         try:
             outcome = update_app(app, stamp, args.dry_run, seen)

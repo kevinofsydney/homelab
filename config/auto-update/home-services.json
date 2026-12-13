@@ -9,7 +9,7 @@
                   "-f", "/opt/homelab/compose/uptime-kuma/compose.yml"],
       "deploy": ["/opt/homelab/scripts/deploy-uptime-kuma.sh", "--apply"],
       "services": {
-        "uptime-kuma": {"track": "louislam/uptime-kuma:2", "data": "/app/data",
+        "uptime-kuma": {"track": "louislam/uptime-kuma:2-slim", "data": "/app/data",
                         "backup": ["kuma.db", "kuma.db-wal", "kuma.db-shm", "db-config.json"]}
       }
     },
@@ -21,13 +21,16 @@
                   "--env-file", "/opt/homelab/compose/paperless/.env",
                   "-f", "/opt/homelab/compose/paperless/compose.yml"],
       "deploy": ["/usr/bin/bash", "/opt/homelab/scripts/deploy-paperless.sh", "--apply"],
-      "snapshot": [{"service": "db", "path": "/var/lib/postgresql/data"},
+      "snapshot": [{"service": "broker", "path": "/data"},
+                   {"service": "db", "path": "/var/lib/postgresql/data"},
                    {"service": "webserver", "path": "/usr/src/paperless/data"}],
       "keep_backups": 3,
       "health_timeout": 600,
       "services": {
+        "db": {"track": "docker.io/library/postgres:17-trixie"},
+        "broker": {"track": "docker.io/valkey/valkey:8"},
         "webserver": {"image": "ghcr.io/paperless-ngx/paperless-ngx", "allow": "minor",
-                      "minor_wait_days": 2}
+                      "minor_wait_days": 1}
       }
     }
   ]
