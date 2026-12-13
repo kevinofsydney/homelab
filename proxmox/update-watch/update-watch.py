@@ -1,26 +1,11 @@
 #!/usr/bin/python3
-"""Daily check for out-of-date critical software on the Proxmox host and every running VM.
-
-Runs on the Proxmox host as root (update-watch.timer). Guests are read through the QEMU guest
-agent, so they need no credentials or network access for this. It reports, through the existing
-Proxmox Telegram alerts target (notification type `update-watch`):
-
-- critical packages with an update pending for 2+ days: anything from a -security pocket, and
-  the watchlist below (Tailscale, Docker, SSH, OpenSSL, sudo, systemd, the kernel, Proxmox);
-- a reboot that has been pending for 3+ days;
-- a newer release of a known container app (n8n, Immich, Paperless, Uptime Kuma) than the one
-  running, from the project's latest GitHub release;
-- a VM it could not read;
-- what each VM's weekly image auto-updater (scripts/auto-update-images.py) updated in the last
-  day, and any update it had to roll back in the last week.
-
-It alerts when that list changes, and repeats an unchanged list weekly. --dry-run prints the
-message instead of sending it. State lives in /var/lib/update-watch/state.json.
-"""
+"""Daily Telegram digest and urgent monitoring for the Proxmox maintenance fleet."""
 
 from __future__ import annotations
 
 import argparse
+import base64
+import http.client
 import json
 from datetime import datetime
 import re
@@ -56,6 +41,10 @@ echo '---IMAGES'
 command -v docker >/dev/null && docker ps --format '{{.Image}}' 2>/dev/null
 echo '---AUTOUPDATE'
 cat /var/lib/homelab-auto-update/report.json 2>/dev/null
+echo
+echo '---FLEET'
+/usr/local/sbin/homelab-fleet report || echo '{}'
+
 true
 """
 
@@ -76,7 +65,7 @@ def guests() -> list[tuple[str, str]]:
 def read_guest(vmid: str) -> str:
     raw = run(['qm', 'guest', 'exec', vmid, '--timeout', '90', '--', 'sh', '-c', GUEST_SCRIPT], timeout=150)
     data = json.loads(raw)
-    if data.get('exitcode') not in (0, None):
+    if not data.get('exited') or data.get('exitcode') != 0 or data.get('out-truncated'):
         raise RuntimeError(f"exit {data.get('exitcode')}: {data.get('err-data', '')[:200]}")
     return data.get('out-data', '')
 
@@ -159,7 +148,10 @@ def summarise(pkgs: list[dict]) -> list[str]:
     for label, pattern, main in GROUPS:
         members = [p for p in rest if pattern.match(p['name'])]
         if members:
-            lead = next((p for p in members if p['name'].startswith(main)), members[0])
+            if label == 'Docker' and not any(p['name'] == main for p in members):
+                continue
+            lead = next((p for p in members if p['name'] == main or
+                         label == 'kernel' and p['name'].startswith(main)), members[0])
             out.append(f"{label} {change(lead['from'], lead['version'])}")
             rest = [p for p in rest if p not in members]
     out += [f"{p['name']} {change(p['from'], p['version'])}" for p in rest]
@@ -265,40 +257,206 @@ def ascii_safe(text: str) -> str:
     return text.encode('ascii', 'replace').decode('ascii')
 
 
-def send(message: str) -> None:
-    subprocess.run(
-        ['perl', '-MPVE::Notify', '-e',
-         'PVE::Notify::warning("update-watch", { summary => $ARGV[0] }, { type => "update-watch", hostname => $ARGV[1] })',
-         message, socket.gethostname().split('.')[0]],
-        check=True, timeout=60,
-    )
+def field(path, key):
+    # Only consume the existing alerts target. Never log or persist a second credential.
+    active = False
+    for line in Path(path).read_text().splitlines():
+        if line and not line[0].isspace():
+            active = line == 'webhook: telegram-alerts'
+        if active and line.strip().startswith(key):
+            return line.strip()[len(key):]
+    raise RuntimeError('Telegram target incomplete')
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    parser.add_argument('--dry-run', action='store_true', help='print the message; send nothing, keep state')
-    parser.add_argument('--no-grace', action='store_true', help='with --dry-run: ignore the waiting periods')
+def send(message):
+    body = json.loads(base64.b64decode(field('/etc/pve/notifications.cfg', 'body ')))
+    token = base64.b64decode(field('/etc/pve/priv/notifications.cfg', 'secret name=token,value=')).decode()
+    if not re.fullmatch(r'[0-9]+:[\w-]+', token):
+        raise RuntimeError('invalid Telegram target')
+    conn = http.client.HTTPSConnection('api.telegram.org', timeout=25)
+    try:
+        payload = json.dumps({'chat_id': body['chat_id'], 'text': message[:3600],
+                              'disable_web_page_preview': True})
+        conn.request('POST', '/bot' + token + '/sendMessage', payload, {'Content-Type': 'application/json'})
+        response = conn.getresponse()
+        if response.status != 200 or not json.load(response).get('ok'):
+            raise ValueError()
+    except Exception:
+        raise RuntimeError('Telegram delivery failed') from None
+    finally:
+        conn.close()
+
+
+def render(urgent, review, success):
+    title = '🔴 Homelab · Action needed' if urgent else (
+        '🟠 Homelab · Review' if review else '🟢 Homelab · Maintenance')
+    sections = [title]
+    for header, items in [('Check now', urgent), ('Review', review), ('Completed', success)]:
+        if items:
+            sections.append(header + '\n' + '\n'.join('• ' + line for line in items))
+    return '\n\n'.join(sections)
+
+
+def collect(state, now, daily):
+    urgent, review, success = [], [], []
+    seen, cache = {}, {}
+    notices = Path('/var/lib/homelab-fleet/notices.json')
+    if notices.exists() and now - notices.stat().st_mtime < 8 * 3600:
+        for vm, matches in json.loads(notices.read_text())['matches'].items():
+            for usn, item in matches.items():
+                alert = urgent if item['exploited'] else review
+                alert.append(f"VM {vm} · {usn} affects {item['package']}. Check Ubuntu updates.")
+    else:
+        urgent.append('Ubuntu advisory checks overdue. Check fleet-notices.')
+    inventory = dict(guests())
+    for vm in ('100', '101', '120', '130', '140', '150'):
+        inventory.setdefault(vm, None)
+    flagged = []
+    combined = []
+    total = 0
+    for vm, name in [('host', 'Proxmox'), *inventory.items()]:
+        if not name:
+            urgent.append(f'VM {vm} is offline. Check Proxmox.')
+            continue
+        try:
+            raw = read_host() if vm == 'host' else read_guest(vm)
+            data, _, extra = raw.partition('---FLEET')
+            packages, reboot, images = parse(data)
+            if vm != 'host':
+                status = json.loads(extra)
+                combined.append(status.get('last', {}).get('all', 0))
+                if not status['healthy']:
+                    urgent.append(f'{name} · Service or storage check failed. Check fleet health.')
+                if status['packages'] and daily:
+                    total += status['packages']
+                if status.get('stale'):
+                    urgent.append(f"{name} · Missed {status['stale']} run. Check timers.")
+                for hit in status.get('exploited', []):
+                    service = {'immich-machine-learning': 'Immich ML'}.get(hit['service'], hit['service'])
+                    urgent.append(f"{service} · {hit['library']} {hit['version']} matches CISA's exploited list "
+                                  f"({hit['id']}). Check for a patched image before exposing this service.")
+                if status.get('critical') or status.get('high'):
+                    flagged.append(name)
+                if status.get('apps'):
+                    report = json.loads(data.partition('---AUTOUPDATE')[2])
+                    age = now - datetime.fromisoformat(report['finished_at']).timestamp()
+                    if age > 32 * 3600:
+                        urgent.append(f'{name} · Image updater overdue. Check its journal.')
+                    for failure in report['failed'][:3]:
+                        service = re.sub('[^a-zA-Z0-9_-]', '', failure.split()[0])[:30]
+                        if 'rolled back, healthy again' in failure or 'paused after rollback' in failure:
+                            review.append(f'{name} · {service} rolled back. Review paused release.')
+                        else:
+                            urgent.append(f'{name} · {service} update failed. Check the image updater log.')
+                    if daily and age < 25 * 3600:
+                        for item in report['updated']:
+                            label = {'webserver': 'Paperless', 'db': 'PostgreSQL', 'broker': 'Valkey',
+                                     'redis': 'Valkey', 'database': 'Immich PostgreSQL',
+                                     'immich-server': 'Immich', 'immich-machine-learning': 'Immich ML',
+                                     'seerr': 'Seerr', 'qbittorrent': 'qBittorrent',
+                                     'uptime-kuma': 'Uptime Kuma'}.get(item.split()[0], item.split()[0])
+                            version = item.rsplit(' -> ', 1)[-1].split()[0].split('_')[0]
+                            if label == 'Immich ML':
+                                continue
+                            if label in ('PostgreSQL', 'Valkey', 'Seerr', 'Uptime Kuma', 'qBittorrent'):
+                                label = f'{label} ({name})' if label == 'Valkey' else label
+                                success.append(f'{label} image refreshed')
+                            else:
+                                success.append(f'{label} updated to {version}')
+                    if any('review major' in item for item in report.get('waiting', [])):
+                        review.append(f'{name} · Check a new major or unrecognised image version.')
+            if reboot and now - reboot > 86400:
+                urgent.append(f'{name} · Reboot overdue. Check backup and maintenance logs.')
+            overdue = []
+            for pkg in filter(critical, packages):
+                key = vm + '|' + pkg['name']
+                seen[key] = state.get('first_seen', {}).get(key, now)
+                age = now - seen[key]
+                if '-security' in pkg['suite'] and age >= 6 * 3600:
+                    urgent.append(f"{name} · Security patch overdue for {pkg['name']}. Check apt.")
+                elif age > 2 * 86400:
+                    overdue.append(pkg)
+            if overdue:
+                review.append(f"{name} · Pending over 48h\n  " + ', '.join(summarise(overdue)[:4]))
+            if daily:
+                for app in app_updates(images, cache):
+                    if 'new major version' in app:
+                        review.append(f'{name} · {app}')
+        except Exception:
+            urgent.append(f'{name} · Monitoring failed. Check guest agent and reports.')
+    if daily and (total or success) and not any('offline' in s or 'failed' in s for s in urgent):
+        success.append(f'{len(inventory)} VMs passed health checks')
+    if total:
+        success.insert(0, f'{total} package installations across the fleet')
+    if flagged:
+        review.append(f'{len(flagged)} servers have additional image advisories. '
+                      'Compatible updates run nightly.')
+    combined_at = min(combined) if len(combined) == 6 else 0
+    for job, hours in [('security', 8), ('os', 30), ('images', 30), ('docker', 30),
+                       ('health', 30), ('scan', 30)]:
+        stamp = Path('/var/lib/homelab-fleet') / job
+        last = stamp.stat().st_mtime if stamp.exists() else 0
+        if job in ('os', 'docker'):
+            last = max(last, combined_at)
+        if now - last > hours * 3600:
+            urgent.append(f'{job} job overdue. Check fleet@{job}.')
+    for timer in ('proxmox-auto-update.timer', 'update-watch.timer', 'fleet-alert.timer'):
+        if subprocess.call(['systemctl', 'is-active', '--quiet', timer]) != 0:
+            urgent.append(f'{timer} stopped. Check scheduling.')
+    for unit in ('proxmox-auto-update', 'fleet-notices', 'fleet@security', 'fleet@images', 'fleet@docker',
+                 'fleet@os', 'fleet@health', 'fleet@scan'):
+        if subprocess.call(['systemctl', 'is-failed', '--quiet', unit]) == 0:
+            urgent.append(f'{unit} failed. Inspect the system journal.')
+    return urgent, review, success, seen
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--dry-run', action='store_true')
+    parser.add_argument('--urgent', action='store_true')
     args = parser.parse_args()
+    if args.urgent and subprocess.call(['systemctl', 'is-active', '--quiet', 'fleet@images',
+                                         'fleet@docker', 'fleet@os', 'fleet@security']) == 0:
+        return
     now = int(time.time())
     state = json.loads(STATE.read_text()) if STATE.exists() else {}
-    lines, first_seen = build_findings(state, now, grace=not (args.dry_run and args.no_grace))
-    signature = '\n'.join(sorted(lines))
-    message = 'Homelab updates need attention\n' + '\n'.join(lines) if lines else ''
-    due = bool(lines) and (signature != state.get('last_signature') or now - state.get('last_sent', 0) >= REPEAT_DAYS * 86400)
+    urgent, review, success, seen = collect(state, now, not args.urgent)
+    completed = sorted(success)
+    weekly = now - state.get('weekly', 0) >= 7 * 86400
+    changed = sorted(urgent) != state.get('urgent', [])
+    if args.urgent:
+        review, success = [], []
+    elif sorted(success) == state.get('completed') and not weekly:
+        success = []
+        review = [line for line in review if line not in state.get('review', [])]
+    elif weekly:
+        success.append('Weekly maintenance check completed')
+    else:
+        review = [line for line in review if line not in state.get('review', [])]
+    if changed and not urgent and state.get('urgent'):
+        success.append('Previous urgent alerts cleared')
+    due = (urgent and (changed or now - state.get('alarm', 0) >= 86400)) or review or success
+    message = render(urgent, review, success)
     if args.dry_run:
-        print(message or 'Nothing needs attention.')
-        print(f'(would send: {due})')
-        return 0
+        print(message if due else 'No notification due')
+        return
     if due:
-        send(ascii_safe(message)[:3500])
-        state.update(last_signature=signature, last_sent=now)
-    elif not lines:
-        state.update(last_signature='', last_sent=0)
-    state['first_seen'] = first_seen
+        send(message)
+        if urgent:
+            state['alarm'] = now
+    if not args.urgent:
+        state['completed'] = completed
+        if weekly:
+            state['weekly'] = now
+            state['review'] = review
+        else:
+            state['review'] = list(set(state.get('review', []) + review))
+    state.update(first_seen=seen, urgent=sorted(urgent))
     STATE.parent.mkdir(parents=True, exist_ok=True)
-    STATE.write_text(json.dumps(state, indent=1))
-    return 0
+    tmp = STATE.with_suffix('.tmp')
+    tmp.write_text(json.dumps(state))
+    tmp.replace(STATE)
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    main()

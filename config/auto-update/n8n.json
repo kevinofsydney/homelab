@@ -10,7 +10,7 @@
       "deploy": ["/usr/bin/bash", "/opt/homelab/n8n/deploy-n8n.sh", "--apply"],
       "health_timeout": 600,
       "services": {
-        "n8n": {"image": "docker.io/n8nio/n8n", "allow": "minor", "minor_wait_days": 2,
+        "n8n": {"image": "docker.io/n8nio/n8n", "allow": "minor", "minor_wait_days": 1,
                 "data": "/home/node/.n8n",
                 "backup": ["database.sqlite", "database.sqlite-wal", "database.sqlite-shm"]},
         "telegram-relay": {"image": "docker.io/n8nio/n8n", "same_version_as": "n8n"}

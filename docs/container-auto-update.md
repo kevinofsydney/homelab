@@ -1,5 +1,7 @@
 # Daily container auto-updates
 
+**Current policy (2026-12-13)** — See [coordinated maintenance](../proxmox/fleet/README.md) for active timers, deployment and rollback.
+
 Owner decisions: 2026-12-10, low-risk apps update weekly with a health check and rollback;
 2026-12-11, every app updates automatically, daily, optimised for speed because vulnerabilities
 are exploited within days of disclosure. Majors and the databases' own images stay manual.
@@ -7,29 +9,28 @@ are exploited within days of disclosure. Majors and the databases' own images st
 | App | VM | Follows | Before updating |
 | --- | --- | --- | --- |
 | Radarr, Sonarr, Prowlarr | media | `linuxserver/<app>:latest` | Copies SQLite databases and `config.xml` |
-| Uptime Kuma | home-services | `louislam/uptime-kuma:2` | Copies its SQLite database |
+| Uptime Kuma | home-services | `louislam/uptime-kuma:2-slim` | Copies its SQLite database |
 | Paperless-ngx | home-services | `ghcr.io/paperless-ngx/paperless-ngx` versions | Stops the app; copies the PostgreSQL and data directories |
 | Immich (server and machine learning together) | immich | `ghcr.io/immich-app/immich-server` versions | Stops the app; copies the PostgreSQL directory |
 | n8n (and its relay, same image) | n8n | `docker.io/n8nio/n8n` versions | Copies the SQLite database |
 
-**Version policy** for apps that follow versions (`allow: minor`, `minor_wait_days: 2`):
+**Version policy** for apps that follow versions (`allow: minor`, `minor_wait_days: 1`):
 
 - A new **patch** (3.3.5 -> 3.3.6) is installed at the next run, within a day of release.
-- A new **minor** (3.3 -> 3.4) is installed once the updater has seen it for 2 days, so a broken
+- A new **minor** (3.3 -> 3.4) is installed once the updater has seen it for 1 day, so a broken
   release is usually followed by its fix first. Note that "seen" starts at the updater's first
-  run, so releases that already exist at install time also wait 2 days.
+  run, so releases that already exist at install time also wait 1 day.
 - A new **major** is never installed automatically. `update-watch` keeps reporting it; upgrade
   by hand after reading the release notes.
 - Only plain `x.y.z` tags count (with or without a leading `v`), never `-rc`, `latest` or build
   tags. n8n publishes pre-release ("beta") versions under plain tags, so the n8n VM follows
   whatever n8n tags next, as the instance already runs the beta line.
 
-Manual on purpose: PostgreSQL and Valkey images (major upgrades need a data migration), Seerr and
-qBittorrent (not yet reviewed).
+Seerr and qBittorrent now use major checks with stopped configuration snapshots. PostgreSQL and Valkey follow the configured major or extension-specific tags. Uptime Kuma uses the slim variant for HTTP and keyword monitors. Browser monitors require a separate review.
 
 ## How it works
 
-`homelab-auto-update.timer` (daily 04:30 Sydney, up to 15 minutes later, `Persistent=true`)
+`fleet@images.timer` (Proxmox, daily 04:30 Sydney)
 runs `/usr/local/sbin/homelab-auto-update` (source `scripts/auto-update-images.py`) as root with
 `/etc/homelab-auto-update.json` (source `config/auto-update/<vm>.json`). For each app it:
 
@@ -76,7 +77,7 @@ differently (an n8n node change, an Immich feature regression). Roll that back b
   into the emptied directory, or the files from `<service>/<time>/`), delete the service's
   entry from `auto-update.yml`, and run the deploy script.
 
-## Install on a VM
+## Historical standalone installation (do not enable alongside the host timer)
 
 From a checkout of this repository on the operator machine, for `<vm>` = `media`,
 `home-services`, `immich` or `n8n`, copy `scripts/auto-update-images.py`,
