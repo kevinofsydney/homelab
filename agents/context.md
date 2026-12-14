@@ -26,6 +26,8 @@ The owner authorized automatic PR merging for this project on 2026-10-27: "you c
 
 ## Next useful work
 
+2026-12-14: The [trial runbook](../docs/home-assistant.md) supersedes the initial plan. Update the [automation register](../docs/home-assistant-automations.md) for every new, edited, disabled or retired rule. Three enabled rules were reconciled with the entity registry and saved configurations. The evening lamp test, owner confirmation test and independent voice controls remain open. Preserve vendor schedules for rollback.
+
 2026-12-14: Updated the existing playback rule to [cinema mode](../docs/home-assistant.md). The same automation and helper remain in use. Template simulations passed. Verify actual playback, pause and restoration during the evening window.
 
 2026-12-14: Deployed the [Stage 2 trial approval path](../docs/ha-approved-actions.md) with independent Tailscale owner checks. A test must complete before household proposals unlock. Preserve the read-only status feed separately. Confirm private chat acceptance and service traces before reporting a physical change.
