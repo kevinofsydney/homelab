@@ -1,85 +1,61 @@
-# Home Assistant OS trial VM
+# Home Assistant trial runbook
 
-**Status (2026-12-14): deployed for a seven-day trial.** See [Hermes diagnostics](ha-hermes-status.md) for the read-only status path. Feasibility evidence: [handoff](../agents/handoffs/home-assistant-feasibility.md).
+**Live on VM 160.** The seven-day trial began 14 December 2026 at 13:47:22 AEDT. The guard is set to request shutdown on 21 December at 13:47:22 AEDT. The owner has not approved permanent retention or destructive cleanup.
 
-A seven-day, reversible trial of Home Assistant OS (HAOS) as VM 160 on the Proxmox host. Household devices, vendor apps, Alexa and Google Home routines, router and Wi‑Fi settings stay as they are. Everything the trial adds is listed in the rollback register (ignored `.local/ha-trial-register.md`) before it is applied.
+Start with the [automation register](home-assistant-automations.md) for the three enabled rules, test procedures and how to record changes. Use the ignored `.local/ha-trial-register.md` for site values, prior state and reversal details. The [feasibility review](../agents/handoffs/home-assistant-feasibility.md) and [original proposal at PR 48](https://github.com/kevinofsydney/homelab/blob/ae6193e72634828708947d22fa0a08592cd2e6ae/docs/home-assistant.md) are historical. In particular, the proposed memory floor and UI port changed.
 
-## Live changes from the original plan
+## Deployment verified on 14 December
 
-The following historical plan is superseded where it differs. The guest has fixed 2048 MiB with ballooning disabled. A host timer checks available memory and swap-ins every minute and requests a graceful shutdown on sustained pressure or at expiry, after checking VM identity. The VM passed its reboot test and autostarts. The UI uses TCP 80 restricted to the workstation and monitoring guest. Do not run unauthenticated checks against /api/. The backup job includes the VM and an initial backup succeeded. The monitoring container reached the UI, but its monitor is pending. Core and ten device entries were verified after restart. An approved after-dark playback lighting automation is active. For rollback check lamp restoration and revoke the trial API token before shutdown. Reconcile the guard, status feed and trial entries against the private register. Destructive cleanup still requires owner approval.
-
-## Historical readiness and original proposal (2026-12-14, 13:15)
-
-| Check | Result |
+| Component | Deployed state |
 | --- | --- |
-| Memory available now | 6.1 GiB `MemAvailable`; memory pressure zero |
-| Swap | 0.9 GiB held, mostly idle Proxmox API workers. 11 pages swapped in over 30 s: cold, not active |
-| Daily low (30-minute peak) | 6.4, 5.5, 5.1, 4.8 GiB over 11–14 Dec, falling as the Hermes VM grows from 2.6 to 5.6 GiB |
-| 10 Dec 01:30–02:00 dip (2.4 GiB) | Hermes VM 101 jumped from 2.8 to 7.4 GiB, then fell to 2.5 GiB by 02:30. Other guests were flat |
-| 14 Dec 08:02 dip (4.8 GiB) | The 08:00 container scan, which ran 08:00:42–08:02:14 inside the guests. The host-side process peaked at 132 MB |
-| VM 160 | Free; the next free ID Proxmox offers is 102, so give 160 explicitly |
-| SSD thin pool | 56.0 % used, 153 GiB free; 34.8 % free after 32 GiB (guard 20 %) |
-| Backups | `backup-every-3-days` last ran OK on 13 Dec; QNAP NFS export mounted |
-| Image | HAOS 18.4 `haos_ova-18.4.qcow2.xz` is the KVM image linked from the official installation page. GitHub publishes its SHA-256 digest, `SHA256SUMS` and a sigstore bundle |
+| VM | HAOS 18.4 from the official KVM image checked against the asset digest and SHA256SUMS. Core 2026.12.2 was verified before adding integrations. |
+| Hardware | q35, OVMF without pre-enrolled keys, host CPU, two cores, fixed 2048 MiB, ballooning disabled. EFI disk and 32 GiB SCSI disk on local-lvm with SSD and discard enabled. |
+| Startup | Reboot test passed. Autostart enabled with no explicit startup order. No existing guest was resized. |
+| Network | Virtio on vmbr0 with a VM firewall. Private HTTP on TCP 80 is limited to the workstation and monitoring guest. LAN discovery replies use UDP 56700 and 5353. Host and NAS management addresses and IPv6 egress are blocked. No public ingress or router changes. |
+| Backup | The existing three-day job includes VM 160. A manual non-pruning backup succeeded on the mounted QNAP export before onboarding. That archive predates the household configuration. Verify a newer backup before relying on it for recovery. |
+| Monitoring | The monitoring container reached the UI with HTTP 200. Creation of a dedicated Kuma monitor remains unverified. The host update watcher excludes VM 160. Keep that exception when redeploying the watcher. HAOS uses Supervisor updates. |
+| Access | The owner created the administrator account. The workstation stores a long-lived API token encrypted for its Windows user outside Git. Neither Hermes nor the diagnostics service receives that token. The LAN UI and local API use HTTP. Probe the landing page for reachability and authenticate API calls. Unauthenticated API probes produced repeated login warnings and were corrected. |
 
-**Assessment.** Deploy without resizing other guests, with a memory guard. A 2 GiB guest on a normal day leaves about 2.8 GiB at the daily low. A repeat of the Hermes 7.4 GiB burst on top would leave under 1 GiB, with 7 GiB of free swap behind it. The VM's balloon floor lets Proxmox reclaim 0.5 GiB from Home Assistant first when the host passes 80 % memory use. Stop the trial VM if `MemAvailable` stays under 1.5 GiB or swap-in stays above zero for 30 minutes.
+The original [firewall example](../proxmox/firewall/home-assistant.fw.example) allows broader UI access on the old port. Do not apply it as the deployed policy. Compare the live rules with the private register before making changes.
 
-### Side findings (not part of this trial)
+## Household changes
 
-- **No guest disk has `discard=on`.** Space that guests free is never returned to the thin pool. Immich uses 22 GiB inside its guest, but its thin volume holds 79.2 of 80 GiB. Enabling discard on existing VMs changes running infrastructure and needs its own approval (a power cycle per VM, then `fstrim`). VM 160 is created with discard on.
-- **Root mail is undeliverable** on the host: `/etc/aliases.db` is missing, so postfix defers every local message.
+Ten trial integration entries were loaded at the last check. Existing integrations remain separate.
 
-## Design
-
-| Setting | Value |
+| Integration | Outcome and limits |
 | --- | --- |
-| VM | 160 `home-assistant`, q35, OVMF (UEFI) with an EFI disk without pre-enrolled keys, `cpu: host`, 2 cores |
-| Memory | 2048 MiB, balloon floor 1536 MiB |
-| Disk | 32 GiB on `local-lvm`, virtio-scsi-single, `discard=on`, `ssd=1` |
-| Network | virtio on `vmbr0`, VM firewall on ([template](../proxmox/firewall/home-assistant.fw.example)) |
-| Startup | `onboot: 0` until the first reboot test passes, then `onboot: 1` with a startup order after the other guests |
-| Access | LAN on port 8123. Remote access over Tailscale is a separate, later step |
-| Backups | VM 160 added to `backup-every-3-days`; Home Assistant's own backups stay inside the VM |
-| Maintenance | HAOS updates itself through its Supervisor; owner approves updates in the UI. Not enrolled in fleet (fixed VM list) |
+| LIFX | Five lights added by direct address. Readback verified. The owner approved cinema mode for one lamp only. No vendor schedules have been migrated or removed. |
+| Apple TV | Paired by the owner. YouTube reported play, pause and resume. Other apps and ad transitions remain untested. |
+| TP-Link | Two P100 fan plugs and two C200 cameras. The owner confirmed third-party compatibility and signed in through Home Assistant. No power or energy sensors on the plugs. The camera entries expose detection controls without motion-event sensors. Home Assistant live view is off. No recording or analytics were added. |
+| Areas | Three overlapping living areas became one with two aliases. The speaker, lamp, playback device, fan and camera share the area. Existing entity IDs were preserved. The private area snapshot records prior assignments. |
 
-HAOS runs no apt or Docker Compose, so `proxmox/update-watch/update-watch.py`, which reads every running guest, must skip VM 160. Otherwise it reports "could not check" daily.
+Alexa, Google Home and vendor routines remain in place. Independent voice control still needs a household test. Samsung TV and kettle integration remain pending.
 
-The firewall drops inbound traffic except the UI from the LAN and two discovery replies: LIFX answers broadcasts on UDP 56700, and mDNS answers on UDP 5353. Neither is matched by connection tracking. Outbound to LAN devices and the internet is allowed; Proxmox and QNAP management are refused. Hermes gets no access.
+## Remote troubleshooting
 
-## Deployment (after approval)
+- [Stage 1, diagnostics](ha-hermes-status.md) publishes a restricted snapshot every minute. The receiver rejects unexpected fields and suppresses stale states.
+- [Stage 2, assisted control](ha-approved-actions.md) uses a separate proposal service and owner confirmation on Tailscale. No direct Hermes route to the Home Assistant API was added. The test interlock still needs a successful owner confirmation at the time of review.
+- The private Telegram menu has 61 commands. `/homeassistant` is fourth, preserving the previous 60. If rebuilding the gateway, preserve the existing three priorities, append the skill to `platforms.telegram.extra.command_menu.priority` and set `max_commands` to 61. Telegram registration and the private command list were verified. Remove the trial override when retiring the skill.
 
-On the Proxmox host, as root:
+## Guard and recovery
 
-```bash
-mkdir -m 700 /root/haos && cd /root/haos
-curl -fLO https://github.com/home-assistant/operating-system/releases/download/18.4/haos_ova-18.4.qcow2.xz
-curl -fLO https://github.com/home-assistant/operating-system/releases/download/18.4/SHA256SUMS
-grep ' haos_ova-18.4.qcow2.xz$' SHA256SUMS | sha256sum -c -   # also compare with the GitHub asset digest
-xz -d haos_ova-18.4.qcow2.xz
-qm create 160 --name home-assistant --machine q35 --bios ovmf --ostype l26 \
-  --cpu host --cores 2 --memory 2048 --balloon 1536 --agent enabled=1 \
-  --scsihw virtio-scsi-single --net0 virtio,bridge=vmbr0,firewall=1 --onboot 0 \
-  --efidisk0 local-lvm:1,efitype=4m,pre-enrolled-keys=0
-qm disk import 160 haos_ova-18.4.qcow2 local-lvm
-qm set 160 --scsi0 local-lvm:vm-160-disk-1,discard=on,ssd=1 --boot order=scsi0
-qm disk resize 160 scsi0 32G
-install -m 600 home-assistant.fw /etc/pve/firewall/160.fw   # rendered from the template
-qm start 160
-```
+The host timer `ha-trial-160.timer` checks VM identity and samples memory roughly every minute. Separate counters track available memory below 1.5 GiB and continuous swap-ins. Either condition lasting 30 minutes, or the deadline, records a stop, clears autostart and requests graceful shutdown without forcing power off. A sampling gap resets the pressure window. The guard was tested with synthetic inputs. Check the actual VM status after a stop request.
 
-Check the imported volume name with `qm config 160` before `qm set`. Then:
+Read-only checks include `qm status 160`, `qm config 160`, `systemctl status ha-trial-160.timer` and `journalctl -u ha-trial-160.service`. Verify the NFS mount and current backup listing. The thin pool is overcommitted and does not auto-expand. Check actual free space. Do not change other guests as part of this trial.
 
-1. Find the address from the guest agent or the router's client list; open `http://<address>:8123`.
-2. **Owner** creates the Home Assistant administrator account (no agent enters passwords). Set the location, Australia/Melbourne, metric and AUD.
-3. Update Home Assistant Core to 2026.12.2 or later before adding any integration. The installation page carries a critical security notice for earlier releases.
-4. Confirm the balloon driver is active (`qm monitor 160` → `info balloon`), then reboot the VM and check the UI returns. Set `onboot 1`.
-5. Add VM 160 to the backup job's `vmid` list; run one manual backup to `qnap-backups`.
-6. Add the `update-watch` skip for VM 160 and an Uptime Kuma HTTP check on port 8123.
-7. Integrations in order: LIFX, then Apple TV (owner enters the PIN), then Tapo and plugs. Cameras, TV, kettle and voice assistants come after the first three work.
+## End of trial
 
-## Rollback
+1. Before the deadline, review approved actions and allow playback to stop. Verify the lamp was restored or deliberately overridden. Restore any vendor schedules paused for testing. Capture the current configuration privately and check backup coverage.
+2. Disable the three rules per the [register](home-assistant-automations.md). Stop new proposals first. Follow the two Hermes rollback procedures independently, including grants, skill, menu, services and keys. The expiry checks stop delivery but do not remove the configuration.
+3. While the UI is available, reconcile new pairings and authorizations with the owner. Revoke the operator token when retiring access. Preserve unrelated accounts and settings. Check whether third-party compatibility was already enabled before reverting it. Old archives may contain credentials.
+4. Confirm the VM is off. Leave it off for 24–48 hours and verify vendor apps, physical controls, lighting schedules, Alexa and Google Home. Record failures and the owner's keep or remove decision. Do not bypass the guard to restart the VM.
+5. If retiring, reconcile backup membership, monitoring, update-watch exclusion, firewall, guard, staging files and private credentials. Preserve all unrelated changes. Deleting the VM, volumes or archives requires separate approval.
 
-1. Disable automations in Home Assistant; restore any device setting the register lists.
-2. `qm shutdown 160`; leave it off 24–48 hours and confirm vendor apps, voice routines and lights still work.
-3. Remove VM 160 from the backup job, the Kuma check and the `update-watch` skip; remove any tailnet device and vendor-app authorisations it created.
-4. Deleting the VM, its disks (`qm destroy 160`) and its backup archives needs separate owner approval.
+## Change history
+
+| Change | Evidence |
+| --- | --- |
+| Feasibility and capacity review | [PR 44](https://github.com/kevinofsydney/homelab/pull/44) and [PR 48](https://github.com/kevinofsydney/homelab/pull/48) |
+| Diagnostics and deployment record | [PR 49](https://github.com/kevinofsydney/homelab/pull/49) |
+| Independent approvals and restricted actions | [PR 50](https://github.com/kevinofsydney/homelab/pull/50) |
+| Evening cinema mode | [PR 51](https://github.com/kevinofsydney/homelab/pull/51) |

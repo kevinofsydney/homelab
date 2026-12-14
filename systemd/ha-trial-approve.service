@@ -1,0 +1,27 @@
+[Unit]
+Description=Home Assistant trial approval broker
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+EnvironmentFile=/opt/ha-trial-approve/peer.env
+LoadCredential=key:/opt/ha-trial-approve/key
+ExecStart=/usr/bin/python3 -IB /opt/ha-trial-approve/ha_approval.py
+Restart=on-failure
+RestartSec=15
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_UNIX
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+MemoryMax=96M
+TasksMax=24
+
+[Install]
+WantedBy=multi-user.target
