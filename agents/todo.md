@@ -25,6 +25,7 @@ Rules for maintaining this file:
 | 19 | Self-host n8n on a dedicated VM | The cloud plan's execution cap limits the scheduled workflows; moving keeps them running at no extra cost | Yes: VM, firewall, tailnet policy, NAS export, credentials and start each need approval | 1-2 weeks elapsed, about 4 h of owner time | VM staged and enrolled on the private network. Workflow migration still unverified. See [deployment evidence](../compose/n8n/README.md#deployment-evidence) |
 | 20 | Finish the media Phase 1 infrastructure audit | Size the proposed media guest against representative host peaks | Read-only audit authorised. Phase 2 requires separate authorisation | Depends on representative workload overlap | Proxmox inventory, Week history, thin-pool guard, authenticated NAS storage and export checks, and Plex folder checks passed. Representative overlap remains open. See [audit handoff](handoffs/media-phase-1-audit.md) |
 | 21 | Close the accidental internet exposure and install the exposure watch | Router UPnP lets a QNAP torrent client publish port 6881 to the internet; nothing alerts on new exposure | Yes: router, QNAP and Proxmox host changes | ~30 min owner time | Exposure closed 2026-12-10 (UPnP, NAS torrent client, myQNAPcloud and Plex Remote Access off; router reviewed); watch installed and alerting. Waiting for the all-clear when Shodan drops its stale 6881 listing |
+| 22 | Receipts from Hermes to Paperless | Owner wants to send receipts to Hermes in Telegram and have them filed in Paperless | Yes: tailnet grant, Paperless account and token, Hermes secret | ~2 h | Plan drafted 2026-12-14; nothing built. See [receipts plan](../docs/hermes-paperless-receipts.md) |
 
 ## Detail
 
@@ -101,6 +102,10 @@ Closes when trusted host and NAS access, current inventory, representative resou
 The 2026-12-10 audit found router UPnP on and TCP/UDP 6881 mapped to the QNAP by a torrent client (`libtorrent/1.2.18`). Shodan InternetDB lists the port as open on the home IPv4. Owner steps are in the [exposure audit](../docs/exposure-audit.md#owner-actions). Install the [exposure watch](../proxmox/exposure-watch/README.md#install) on the Proxmox host after approval.
 
 Closes when `exposure-watch --dry-run` on the host reports nothing exposed (InternetDB may lag up to a week), the router admin review in the audit is recorded, and the timer is enabled with a delivered Telegram message.
+
+### 22. Receipts from Hermes to Paperless
+
+Start with step 0 of the [receipts plan](../docs/hermes-paperless-receipts.md): check that the Hermes gateway hands Telegram photos and PDFs to the agent as files. Closes when the plan's acceptance checks pass, including that the `hermes-uploader` token cannot list or download documents and that VM 101 still cannot reach Paperless.
 
 ## Closed
 
