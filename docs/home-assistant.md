@@ -2,7 +2,7 @@
 
 **Live on VM 160.** The seven-day trial began 14 December 2026 at 13:47:22 AEDT. The guard is set to request shutdown on 21 December at 13:47:22 AEDT. The owner has not approved permanent retention or destructive cleanup.
 
-Start with the [automation register](home-assistant-automations.md) for the three enabled rules, test procedures and how to record changes. Use the ignored `.local/ha-trial-register.md` for site values, prior state and reversal details. The [feasibility review](../agents/handoffs/home-assistant-feasibility.md) and [original proposal at PR 48](https://github.com/kevinofsydney/homelab/blob/ae6193e72634828708947d22fa0a08592cd2e6ae/docs/home-assistant.md) are historical. In particular, the proposed memory floor and UI port changed.
+To create or edit a rule, follow the [automation handoff](../agents/handoffs/home-assistant-automations.md). Start with the [automation register](home-assistant-automations.md) for the three enabled rules, test procedures and how to record changes. Use the ignored `.local/ha-trial-register.md` for site values, prior state and reversal details. The [feasibility review](../agents/handoffs/home-assistant-feasibility.md) and [original proposal at PR 48](https://github.com/kevinofsydney/homelab/blob/ae6193e72634828708947d22fa0a08592cd2e6ae/docs/home-assistant.md) are historical. In particular, the proposed memory floor and UI port changed.
 
 ## Deployment verified on 14 December
 

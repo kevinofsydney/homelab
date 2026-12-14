@@ -1,6 +1,6 @@
 # Media guest provisioning
 
-Updated: 2026-12-14. The owner directed implementation to proceed after reviewing the [Phase 1 findings](media-phase-1-audit.md). The audit and source PRs merged after successful checks on their exact heads. [Audit PR #17](https://github.com/kevinofsydney/homelab/pull/17) · [Source PR #18](https://github.com/kevinofsydney/homelab/pull/18)
+Updated: 2026-12-15. The owner directed implementation to proceed after reviewing the [Phase 1 findings](media-phase-1-audit.md). The audit and source PRs merged after successful checks on their exact heads. [Audit PR #17](https://github.com/kevinofsydney/homelab/pull/17) · [Source PR #18](https://github.com/kevinofsydney/homelab/pull/18)
 
 ## Deployed and verified
 
@@ -49,5 +49,12 @@ Read-only check after the owner completed the checklist:
 - The owner added one private-tracker indexer in Prowlarr, which synced to Radarr and Sonarr. Neither app reports any health warnings.
 - Seerr automatic search is enabled for Radarr. It is still disabled for Sonarr.
 - qBittorrent has no torrents yet and no category seeding limits. Incoming peer ports are still unpublished, so seeding is outbound-only until the owner approves opening a port.
+
+## End-to-end movie test and admin tunnel (2026-12-15)
+
+- The first movie request was searched manually in Radarr, downloaded, and imported into the movie root as a hardlink (link count 2). The file is world-readable. Plex does not show it yet because the owner has not added the new library folders to the existing Plex libraries.
+- qBittorrent saved the torrent under `/data/downloads`, not the category folder, because automatic torrent management is off. Hardlinking still worked. The owner was asked to set the default torrent management mode to Automatic.
+- Seerr sent that request to Radarr with `searchForMovie: false`, even though the Radarr service has search enabled now. Watch whether new requests start a search.
+- Admin access dropped after the operator workstation slept. Added `scripts/media-tunnel.ps1`, which runs as a per-user logon task and is installed on the workstation. Two recovery cases were tested: a killed ssh, and a supervisor restart with an orphaned ssh.
 
 Keep machine addresses, the real NAS export values, host keys and authentication information out of Git. Existing local pin and address files are in ignored operator workspace storage. No new secrets need to be recorded.
