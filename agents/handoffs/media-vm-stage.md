@@ -52,7 +52,7 @@ Read-only check after the owner completed the checklist:
 
 ## End-to-end movie test and admin tunnel (2026-12-15)
 
-- The first movie request was searched manually in Radarr, downloaded, and imported into the movie root as a hardlink (link count 2). The file is world-readable. Plex does not show it yet because the owner has not added the new library folders to the existing Plex libraries.
+- The first movie request was searched manually in Radarr, downloaded, and imported into the movie root as a hardlink (link count 2). The file is world-readable. Plex did not show it until the owner added the new movie and TV folders to the existing Plex libraries, keeping the existing folders. The owner then confirmed the movie appears in Plex.
 - qBittorrent saved the torrent under `/data/downloads`, not the category folder, because automatic torrent management is off. Hardlinking still worked. The owner was asked to set the default torrent management mode to Automatic.
 - Seerr sent that request to Radarr with `searchForMovie: false`, even though the Radarr service has search enabled now. Watch whether new requests start a search.
 - Admin access dropped after the operator workstation slept. Added `scripts/media-tunnel.ps1`, which runs as a per-user logon task and is installed on the workstation. Two recovery cases were tested: a killed ssh, and a supervisor restart with an orphaned ssh.
