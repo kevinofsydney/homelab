@@ -19,6 +19,7 @@ FIELDS = {
     "exa": ("EXA_API_KEY", re.compile(r"[A-Za-z0-9_-]{16,128}")),
     "github": ("GITHUB_TOKEN", re.compile(r"github_pat_[A-Za-z0-9_]{20,255}")),
     "n8n-mcp": ("N8N_MCP_TOKEN", re.compile(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+")),
+    "paperless-webhook": ("PAPERLESS_WEBHOOK_SECRET", re.compile(r"[A-Za-z0-9_-]{32,128}")),
 }
 
 

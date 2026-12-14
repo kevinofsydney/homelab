@@ -66,6 +66,7 @@ Stored in `/home/hermes/.hermes/.env` (owner `hermes`, mode 600), entered only t
 | `exa` | `EXA_API_KEY` | Exa account limits | dashboard.exa.ai → API keys |
 | `github` | `GITHUB_TOKEN` | Fine-grained PAT `hermes-homelab`: all repositories, Contents and Pull requests read/write, no Workflows/Administration/Secrets/Webhooks, no expiry (owner decision 2026-11-30; revoke it if it may have leaked). Acts as the owner | GitHub → Settings → Developer settings → Fine-grained tokens |
 | `n8n-mcp` | `N8N_MCP_TOKEN` | Instance-level MCP token (JWT `aud: mcp-server-api`); all 58 tools | n8n → Settings → Instance-level MCP → revoke the access token |
+| `paperless-webhook` *(prepared, not yet deployed)* | `PAPERLESS_WEBHOOK_SECRET` | Shared header secret (`X-Paperless-Webhook-Secret`) for the two n8n Paperless ingestion webhooks only | n8n → Credentials → `Paperless webhook secret` → rotate value (and disable the Paperless workflows if needed) |
 
 Git: `hermes`'s global git config has a credential helper that reads `GITHUB_TOKEN` from `~/.hermes/.env`, plus a credential helper on `https://github.com` and the commit identity `Hermes (kevinofsydney)` with the owner's no-reply email. `gh` is not installed; Hermes may install it, otherwise pull requests go through the REST API.
 

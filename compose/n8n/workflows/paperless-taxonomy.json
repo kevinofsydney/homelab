@@ -1,0 +1,234 @@
+{
+  "name": "Paperless | Taxonomy (Hermes)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "paperless-taxonomy",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "taxonomy-webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300],
+      "webhookId": "paperless-taxonomy-hermes",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WEBHOOK_SECRET_CREDENTIAL_ID",
+          "name": "Paperless webhook secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "paperless-base-url",
+              "name": "paperlessBaseUrl",
+              "value": "http://REPLACE_HOME_SERVICES_TAILSCALE_IP:8000",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "taxonomy-set-url",
+      "name": "Set Paperless URL",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Set Paperless URL').first().json.paperlessBaseUrl }}/api/tags/?page_size=1000",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "taxonomy-get-tags",
+      "name": "Get Tags",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [660, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_PAPERLESS_UPLOADER_CREDENTIAL_ID",
+          "name": "Paperless uploader"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Set Paperless URL').first().json.paperlessBaseUrl }}/api/correspondents/?page_size=1000",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "taxonomy-get-correspondents",
+      "name": "Get Correspondents",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [880, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_PAPERLESS_UPLOADER_CREDENTIAL_ID",
+          "name": "Paperless uploader"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Set Paperless URL').first().json.paperlessBaseUrl }}/api/document_types/?page_size=1000",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "taxonomy-get-document-types",
+      "name": "Get Document Types",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1100, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_PAPERLESS_UPLOADER_CREDENTIAL_ID",
+          "name": "Paperless uploader"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const names = (nodeName) => {\n  const res = $(nodeName).first().json;\n  const list = Array.isArray(res?.results) ? res.results : [];\n  return list\n    .map((entry) => (typeof entry?.name === 'string' ? entry.name.trim() : ''))\n    .filter(Boolean)\n    .sort((a, b) => a.localeCompare(b));\n};\n\nreturn [\n  {\n    json: {\n      tags: names('Get Tags'),\n      correspondents: names('Get Correspondents'),\n      document_types: names('Get Document Types'),\n    },\n  },\n];"
+      },
+      "id": "taxonomy-format",
+      "name": "Format Taxonomy",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1320, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "taxonomy-respond",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1540, 300]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Set Paperless URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Paperless URL": {
+      "main": [
+        [
+          {
+            "node": "Get Tags",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Tags": {
+      "main": [
+        [
+          {
+            "node": "Get Correspondents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Correspondents": {
+      "main": [
+        [
+          {
+            "node": "Get Document Types",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Document Types": {
+      "main": [
+        [
+          {
+            "node": "Format Taxonomy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Taxonomy": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "tags": []
+}
