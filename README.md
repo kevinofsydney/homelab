@@ -1,6 +1,6 @@
 # Homelab infrastructure
 
-**Home Assistant trial** | [Current deployment and rollback](docs/home-assistant.md) | [Automation register](docs/home-assistant-automations.md) | [Hermes approvals](docs/ha-approved-actions.md)
+**Home Assistant trial** | [Create or edit an automation](agents/handoffs/home-assistant-automations.md) | [Current deployment and rollback](docs/home-assistant.md) | [Automation register](docs/home-assistant-automations.md) | [Hermes approvals](docs/ha-approved-actions.md)
 
 Reproducible starting point for a single Dell OptiPlex Proxmox host running three Ubuntu guests: a development VM, a home-services VM (Paperless, Uptime Kuma) and a Hermes agent VM (Telegram, n8n, GitHub). VMs are backed up to the QNAP every 3 days. Self-hosted n8n on its own VM is planned (owner request 2026-11-24), not deployed; see [the n8n plan](compose/n8n/README.md). Nothing in this repository deploys when cloned.
 

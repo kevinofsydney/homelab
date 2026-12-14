@@ -1,5 +1,7 @@
 # Home Assistant automation register
 
+**Creating or editing a rule?** Follow the [agent handoff](../agents/handoffs/home-assistant-automations.md) for access, in-place edits, tests and rollback. The [Kuma uptime alert](home-assistant.md#uptime-kuma-monitor) runs outside Home Assistant.
+
 Checked 14 December 2026 against the Home Assistant state list, entity registry and saved automation configurations. Three automations were enabled. Only HA-001 changes a device without a fresh owner confirmation. The other two support Hermes. The [trial runbook](home-assistant.md) covers the VM and rollback.
 
 | Record | Purpose | When it runs | Evidence still needed |
