@@ -33,6 +33,22 @@ APPS = {
     'paperless-ngx/paperless-ngx': 'paperless-ngx/paperless-ngx',
     'louislam/uptime-kuma': 'louislam/uptime-kuma',
 }
+# Time-boxed waivers for known-exploited container findings that have been
+# reviewed, verified unexposed (when require_unexposed is True), and are
+# awaiting an upstream stable release. Each entry matches an exact
+# (service, id, library, version) tuple and expires automatically.
+KEV_WAIVERS = (
+    {
+        'service': 'immich-machine-learning',
+        'id': 'CVE-2026-48710',
+        'library': 'starlette',
+        'version': '0.50.0',
+        'expires': '2027-01-13',
+        'require_unexposed': True,
+        'reason': 'No host port published and no Starlette auth middleware; '
+                  'fixed upstream in Immich v4.0.0-rc.1 (starlette 1.10.0), awaiting stable v4.0.0.',
+    },
+)
 GUEST_SCRIPT = r"""
 apt list --upgradable 2>/dev/null | tail -n +2
 echo '---REBOOT'
@@ -44,6 +60,8 @@ cat /var/lib/homelab-auto-update/report.json 2>/dev/null
 echo
 echo '---FLEET'
 /usr/local/sbin/homelab-fleet report || echo '{}'
+echo '---PORTS'
+command -v docker >/dev/null && docker ps --format '{{.Label "com.docker.compose.service"}}|{{.Networks}}|{{.Ports}}' 2>/dev/null
 
 true
 """
@@ -297,6 +315,49 @@ def render(urgent, review, success):
     return '\n\n'.join(sections)
 
 
+def parse_service_exposure(text: str) -> dict[str, bool]:
+    """Return {compose_service: True_if_unexposed} from the ---PORTS section.
+
+    A service is considered unexposed only when it is positively observed in
+    docker ps, every matching container has no published host port ('->') and
+    is not attached to the 'host' network.
+    """
+    unexposed: dict[str, bool] = {}
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or '|' not in line:
+            continue
+        parts = line.split('|', 2)
+        if len(parts) != 3:
+            continue
+        service, networks, ports = (p.strip() for p in parts)
+        if not service:
+            continue
+        net_names = {n.strip() for n in networks.split(',') if n.strip()}
+        safe = ('host' not in net_names) and ('->' not in ports)
+        unexposed[service] = unexposed.get(service, True) and safe
+    return unexposed
+
+
+def is_kev_waived(hit: dict, now: int, unexposed: dict[str, bool] | None = None,
+                  waivers: tuple[dict, ...] = KEV_WAIVERS) -> bool:
+    """Return True if a KEV hit matches an active, exposure-verified waiver."""
+    for waiver in waivers:
+        if (hit.get('service') != waiver['service']
+                or hit.get('id') != waiver['id']
+                or hit.get('library') != waiver['library']
+                or hit.get('version') != waiver['version']):
+            continue
+        deadline = datetime.fromisoformat(waiver['expires'] + 'T23:59:59+00:00').timestamp()
+        if now > deadline:
+            continue
+        if waiver.get('require_unexposed', True):
+            if not unexposed or not unexposed.get(hit['service'], False):
+                continue
+        return True
+    return False
+
+
 def collect(state, now, daily):
     urgent, review, success = [], [], []
     seen, cache = {}, {}
@@ -323,7 +384,9 @@ def collect(state, now, daily):
             data, _, extra = raw.partition('---FLEET')
             packages, reboot, images = parse(data)
             if vm != 'host':
-                status = json.loads(extra)
+                fleet_raw, _, ports_raw = extra.partition('---PORTS')
+                status = json.loads(fleet_raw)
+                unexposed = parse_service_exposure(ports_raw)
                 combined.append(status.get('last', {}).get('all', 0))
                 if not status['healthy']:
                     urgent.append(f'{name} · Service or storage check failed. Check fleet health.')
@@ -332,6 +395,8 @@ def collect(state, now, daily):
                 if status.get('stale'):
                     urgent.append(f"{name} · Missed {status['stale']} run. Check timers.")
                 for hit in status.get('exploited', []):
+                    if is_kev_waived(hit, now, unexposed):
+                        continue
                     service = {'immich-machine-learning': 'Immich ML'}.get(hit['service'], hit['service'])
                     urgent.append(f"{service} · {hit['library']} {hit['version']} matches CISA's exploited list "
                                   f"({hit['id']}). Check for a patched image before exposing this service.")
