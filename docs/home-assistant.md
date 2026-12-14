@@ -18,6 +18,18 @@ Start with the [automation register](home-assistant-automations.md) for the thre
 
 The original [firewall example](../proxmox/firewall/home-assistant.fw.example) allows broader UI access on the old port. Do not apply it as the deployed policy. Compare the live rules with the private register before making changes.
 
+## Uptime Kuma monitor
+
+**Pending verification.** The container's HTTP 200 check establishes reachability. Monitor creation, heartbeat history and Telegram delivery still need confirmation.
+
+1. In the existing authenticated [Kuma](../compose/uptime-kuma/README.md) dashboard, search by name and URL. If a matching monitor exists, inspect it and report any differences without editing or duplicating it. Record the prior state and intended reversal in the private trial register.
+2. Confirm the existing Telegram provider's destination against the owner's designated alerts chat using private records or the authenticated chat. Keep tokens and chat identifiers private. If the destination is ambiguous, stop before sending. Use the existing provider without changing its settings.
+3. Create **Home Assistant** as an HTTP(s) Keyword monitor. Use GET on `http://<private-ha-address>/` with the exact keyword `<title>Home Assistant</title>`, inversion off and only HTTP 200 accepted. Use a 60-second heartbeat, two retries, a 60-second retry interval and a 10-second request timeout. Select the verified Telegram provider. Avoid unauthenticated API probes because they generate failed-login alerts.
+4. Reopen the saved monitor. Check its settings and provider assignment. Record three consecutive successful scheduled heartbeats with distinct timestamps. Send one provider test and verify receipt in the intended chat where possible. Record Kuma's send result and observed receipt separately. Keep Home Assistant running throughout.
+5. Record the monitor ID, evidence and rollback in the private register. Update this status and shared context with sanitised results. The check covers the web page only. Device control and automation execution require separate checks.
+
+**Rollback.** Before a planned trial shutdown, pause only the monitor created for this trial. If the trial resumes, re-enable it and verify fresh heartbeats. When retiring the trial with approval, match the recorded ID and URL, remove only that monitor and confirm the shared provider and other monitors are intact. Log the outcome in the private register.
+
 ## Household changes
 
 Ten trial integration entries were loaded at the last check. Existing integrations remain separate.
