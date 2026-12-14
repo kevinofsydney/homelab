@@ -107,3 +107,5 @@ Command approvals arrive as Telegram buttons. **Always** adds a permanent entry 
 ## Home Assistant trial
 
 The owner can request a restricted snapshot with `/homeassistant`. See [trial diagnostics](ha-hermes-status.md) for the additional Tailscale grant, limitations and rollback.
+
+The same skill can propose [individually approved actions](ha-approved-actions.md). The owner uses a private review page and must complete a test after each broker restart.

@@ -1,0 +1,273 @@
+{
+  "alias": "Hermes trial approved requests",
+  "description": "Consume one independently approved action at most once. Turn off to block all actions.",
+  "mode": "single",
+  "max_exceeded": "silent",
+  "triggers": [
+    {
+      "trigger": "time_pattern",
+      "seconds": "/15"
+    }
+  ],
+  "conditions": [
+    {
+      "condition": "template",
+      "value_template": "{{ as_timestamp(now()) < REPLACE_EXPIRY }}"
+    }
+  ],
+  "actions": [
+    {
+      "action": "shell_command.ha_trial_claim",
+      "response_variable": "receipt"
+    },
+    {
+      "condition": "template",
+      "value_template": "{{ receipt.returncode == 0 and receipt.stdout is match('^[0-9a-f]{24}:[a-z0-9_]+:[0-9]{10}$') }}"
+    },
+    {
+      "variables": {
+        "fields": "{{ receipt.stdout.split(':') }}"
+      }
+    },
+    {
+      "condition": "template",
+      "value_template": "{{ as_timestamp(now()) < fields[2] | int(0) and as_timestamp(now()) < REPLACE_EXPIRY }}"
+    },
+    {
+      "choose": [
+        {
+          "conditions": "{{ fields[1] == 'entrance1_on' }}",
+          "sequence": [
+            {
+              "action": "light.turn_on",
+              "target": {
+                "entity_id": "light.replace_0"
+              }
+            }
+          ]
+        },
+        {
+          "conditions": "{{ fields[1] == 'entrance1_off' }}",
+          "sequence": [
+            {
+              "action": "light.turn_off",
+              "target": {
+                "entity_id": "light.replace_0"
+              }
+            }
+          ]
+        },
+        {
+          "conditions": "{{ fields[1] == 'entrance1_reload' }}",
+          "sequence": [
+            {
+              "action": "homeassistant.reload_config_entry",
+              "target": {
+                "entity_id": "light.replace_0"
+              }
+            }
+          ]
+        },
+        {
+          "conditions": "{{ fields[1] == 'entrance2_on' }}",
+          "sequence": [
+            {
+              "action": "light.turn_on",
+              "target": {
+                "entity_id": "light.replace_1"
+              }
+            }
+          ]
+        },
+        {
+          "conditions": "{{ fields[1] == 'entrance2_off' }}",
+          "sequence": [
+            {
+              "action": "light.turn_off",
+              "target": {
+                "entity_id": "light.replace_1"
+              }
+            }
+          ]
+        },
+        {
+          "conditions": "{{ fields[1] == 'entrance2_reload' }}",
+          "sequence": [
+            {
+              "action": "homeassistant.reload_config_entry",
+              "target": {
+                "entity_id": "light.replace_1"
+              }
+            }
+          ]
+        },
+        {
+          "conditions": "{{ fields[1] == 'bedroom_lamp_on' }}",
+          "sequence": [
+            {
+              "action": "light.turn_on",
+              "target": {
+                "entity_id": "light.replace_2"
+              }
+            }
+          ]
+        },
+        {
+          "conditions": "{{ fields[1] == 'bedroom_lamp_off' }}",
+          "sequence": [
+            {
+              "action": "light.turn_off",
+              "target": {
+                "entity_id": "light.replace_2"
+              }
+            }
+          ]
+        },
+        {
+          "conditions": "{{ fields[1] == 'bedroom_lamp_reload' }}",
+          "sequence": [
+            {
+              "action": "homeassistant.reload_config_entry",
+              "target": {
+                "entity_id": "light.replace_2"
+              }
+            }
+          ]
+        },
+        {
+          "conditions": "{{ fields[1] == 'study_lamp_on' }}",
+          "sequence": [
+            {
+              "action": "light.turn_on",
+              "target": {
+                "entity_id": "light.replace_3"
+              }
+            }
+          ]
+        },
+        {
+          "conditions": "{{ fields[1] == 'study_lamp_off' }}",
+          "sequence": [
+            {
+              "action": "light.turn_off",
+              "target": {
+                "entity_id": "light.replace_3"
+              }
+            }
+          ]
+        },
+        {
+          "conditions": "{{ fields[1] == 'study_lamp_reload' }}",
+          "sequence": [
+            {
+              "action": "homeassistant.reload_config_entry",
+              "target": {
+                "entity_id": "light.replace_3"
+              }
+            }
+          ]
+        },
+        {
+          "conditions": "{{ fields[1] == 'lounge_lamp_on' }}",
+          "sequence": [
+            {
+              "action": "light.turn_on",
+              "target": {
+                "entity_id": "light.replace_4"
+              }
+            }
+          ]
+        },
+        {
+          "conditions": "{{ fields[1] == 'lounge_lamp_off' }}",
+          "sequence": [
+            {
+              "action": "light.turn_off",
+              "target": {
+                "entity_id": "light.replace_4"
+              }
+            }
+          ]
+        },
+        {
+          "conditions": "{{ fields[1] == 'lounge_lamp_reload' }}",
+          "sequence": [
+            {
+              "action": "homeassistant.reload_config_entry",
+              "target": {
+                "entity_id": "light.replace_4"
+              }
+            }
+          ]
+        },
+        {
+          "conditions": "{{ fields[1] == 'bedroom_fan_on' }}",
+          "sequence": [
+            {
+              "action": "switch.turn_on",
+              "target": {
+                "entity_id": "switch.replace_5"
+              }
+            }
+          ]
+        },
+        {
+          "conditions": "{{ fields[1] == 'bedroom_fan_off' }}",
+          "sequence": [
+            {
+              "action": "switch.turn_off",
+              "target": {
+                "entity_id": "switch.replace_5"
+              }
+            }
+          ]
+        },
+        {
+          "conditions": "{{ fields[1] == 'lounge_fan_on' }}",
+          "sequence": [
+            {
+              "action": "switch.turn_on",
+              "target": {
+                "entity_id": "switch.replace_6"
+              }
+            }
+          ]
+        },
+        {
+          "conditions": "{{ fields[1] == 'lounge_fan_off' }}",
+          "sequence": [
+            {
+              "action": "switch.turn_off",
+              "target": {
+                "entity_id": "switch.replace_6"
+              }
+            }
+          ]
+        },
+        {
+          "conditions": "{{ fields[1] == 'apple_tv_reload' }}",
+          "sequence": [
+            {
+              "action": "homeassistant.reload_config_entry",
+              "target": {
+                "entity_id": "media_player.replace_7"
+              }
+            }
+          ]
+        }
+      ],
+      "default": [
+        {
+          "condition": "template",
+          "value_template": "{{ fields[1] == 'test' }}"
+        }
+      ]
+    },
+    {
+      "action": "shell_command.ha_trial_ack",
+      "data": {
+        "request_id": "{{ fields[0] }}"
+      }
+    }
+  ]
+}

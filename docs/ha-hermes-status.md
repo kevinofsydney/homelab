@@ -20,6 +20,6 @@ The LAN hop uses HTTP. The receiving interface and source address are restricted
 
 Revoke only this grant first. Disable publishing, stop and disable the receiver, remove the isolated firewall exception and its inventory variable, and retire the skill and URL. Reload the gateway. Remove the publisher and its include after comparing current configuration with the saved original. Validate before restarting Core. Remove only approved trial files and verify other services. Publishing and serving expire automatically, but the configuration, grant and files require cleanup.
 
-## Future assisted control
+## Assisted control
 
-Keep the reader incapable of writes. A separate broker must check owner approval independently of VM 101, bind each approval to one target and action, expire and consume it once, reject arbitrary parameters and deny requests on error. Keep an audit trail and a kill switch. A Telegram message interpreted by a sudo-capable agent alone is insufficient. No control broker has been installed.
+The [approval broker](ha-approved-actions.md) runs independently on separate ports. The diagnostics URL remains read-only.
