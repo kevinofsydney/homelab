@@ -34,6 +34,9 @@ table inet hermes_egress {
 {% if hermes_n8n_ip is defined %}
 		meta skuid 1001 ip daddr {{ hermes_n8n_ip }} tcp dport 443 counter accept
 {% endif %}
+{% if hermes_ha_status_ip is defined %}
+		meta skuid 1001 ip daddr {{ hermes_ha_status_ip }} tcp dport 2285 counter accept
+{% endif %}
 		meta skuid 1001 ip daddr @private4 counter reject with icmpx admin-prohibited
 		meta skuid 1001 ip6 daddr @private6 counter reject with icmpx admin-prohibited
 	}

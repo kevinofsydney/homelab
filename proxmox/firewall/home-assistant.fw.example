@@ -1,0 +1,17 @@
+# Home Assistant OS trial VM. Render with verified private site values before first boot.
+# Inbound: UI from the LAN and operator, plus discovery replies that conntrack does not match.
+# Outbound: LAN devices and internet allowed; Proxmox and QNAP management refused.
+[OPTIONS]
+enable: 1
+policy_in: DROP
+policy_out: ACCEPT
+dhcp: 1
+ndp: 1
+macfilter: 1
+
+[RULES]
+IN ACCEPT -source LAN_CIDR -p tcp -dport 8123
+IN ACCEPT -source LAN_CIDR -p udp -dport 56700
+IN ACCEPT -source LAN_CIDR -p udp -dport 5353
+OUT REJECT -dest PROXMOX_IPV4
+OUT REJECT -dest NAS_IPV4

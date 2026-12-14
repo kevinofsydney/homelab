@@ -1,7 +1,7 @@
 # Task: Home Assistant OS VM feasibility (read-only)
 
 Updated: 2026-12-11
-Status: awaiting input (owner decision on memory headroom, device model numbers)
+Status: superseded 2026-12-14 by the readiness check and deployment plan in [docs/home-assistant.md](../../docs/home-assistant.md)
 Branch or worktree: `docs/home-assistant-feasibility`
 PR: this handoff's PR
 

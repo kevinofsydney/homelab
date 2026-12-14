@@ -1,0 +1,24 @@
+ha_trial_publish:
+  url: "http://REPLACE_LAN_HOST:2286/sample"
+  method: post
+  timeout: 4
+  content_type: application/json
+  payload: >-
+    {{ {
+      'entrance1': states('light.replace_1'),
+      'entrance2': states('light.replace_2'),
+      'bedroom_lamp': states('light.replace_3'),
+      'study_lamp': states('light.replace_4'),
+      'lounge_lamp': states('light.replace_5'),
+      'bedroom_fan': states('switch.replace_6'),
+      'lounge_fan': states('switch.replace_7'),
+      'kitchen_camera': states('switch.replace_8'),
+      'lounge_camera': states('switch.replace_9'),
+      'lighting': states('automation.replace_10'),
+      'player': states('media_player.replace_11'),
+      'sun': states('sun.sun'),
+      'session': states('input_text.replace_12').split('|')[0],
+      'sample': as_timestamp(now()) | int,
+      'last_trigger': as_timestamp(state_attr('automation.replace_10', 'last_triggered'), 0) | int,
+      'brightness': state_attr('light.replace_5', 'brightness') | int(0)
+    } | to_json }}
