@@ -97,5 +97,74 @@ class UpdateWatchTests(unittest.TestCase):
         self.assertEqual(m.auto_update_parts(GUEST + '---AUTOUPDATE\n', finished), [])
         self.assertEqual(m.auto_update_parts(GUEST, finished), [])
 
+    def test_service_exposure_parsing_fails_closed(self):
+        raw = (
+            'immich-server|immich_default|127.0.0.1:2283->2283/tcp\n'
+            'immich-machine-learning|immich_default|\n'
+            'redis|immich_default|6379/tcp\n'
+            'hostnet|host|\n'
+            'mixed|net1|\n'
+            'mixed|net1|127.0.0.1:8080->8080/tcp\n'
+        )
+        exposure = m.parse_service_exposure(raw)
+        self.assertFalse(exposure['immich-server'])
+        self.assertTrue(exposure['immich-machine-learning'])
+        self.assertTrue(exposure['redis'])
+        self.assertFalse(exposure['hostnet'])
+        self.assertFalse(exposure['mixed'])
+
+    def test_kev_waiver_scope_expiry_and_exposure(self):
+        hit = {'service': 'immich-machine-learning', 'id': 'CVE-2026-48710',
+               'library': 'starlette', 'version': '0.50.0', 'fix': '1.0.1'}
+        before_expiry = 1797201600  # 2026-12-14T00:00:00Z
+        after_expiry = 1800000000   # 2027-01-15T00:00:00Z
+        unexposed = {'immich-machine-learning': True}
+        exposed = {'immich-machine-learning': False}
+
+        self.assertTrue(m.is_kev_waived(hit, before_expiry, unexposed))
+        self.assertFalse(m.is_kev_waived(hit, after_expiry, unexposed))
+        self.assertFalse(m.is_kev_waived(hit, before_expiry, exposed))
+        self.assertFalse(m.is_kev_waived(hit, before_expiry, {}))
+        self.assertFalse(m.is_kev_waived(hit, before_expiry, None))
+        self.assertFalse(m.is_kev_waived({**hit, 'id': 'CVE-2026-99999'}, before_expiry, unexposed))
+        self.assertFalse(m.is_kev_waived({**hit, 'library': 'uvicorn'}, before_expiry, unexposed))
+        self.assertFalse(m.is_kev_waived({**hit, 'version': '0.51.0'}, before_expiry, unexposed))
+        self.assertFalse(m.is_kev_waived({**hit, 'service': 'immich-server'}, before_expiry, {'immich-server': True}))
+
+    def test_collect_waives_unexposed_kev_and_alerts_when_exposed(self):
+        now = 1797201600  # 2026-12-14T00:00:00Z
+        hit = {'service': 'immich-machine-learning', 'id': 'CVE-2026-48710',
+               'library': 'starlette', 'version': '0.50.0', 'fix': '1.0.1'}
+        fleet = json.dumps({'apps': False, 'packages': 0, 'healthy': True, 'exploited': [hit], 'last': {'all': now}})
+        guest_unexposed = f'---REBOOT\n---IMAGES\n---AUTOUPDATE\n---FLEET\n{fleet}\n---PORTS\nimmich-machine-learning|immich_default|\n'
+        guest_exposed = f'---REBOOT\n---IMAGES\n---AUTOUPDATE\n---FLEET\n{fleet}\n---PORTS\nimmich-machine-learning|immich_default|127.0.0.1:3003->3003/tcp\n'
+
+        class FakeStat:
+            st_mtime = now
+
+        class FakePath:
+            def __init__(self, path):
+                self._path = str(path)
+            def exists(self):
+                return True
+            def stat(self):
+                return FakeStat()
+            def read_text(self):
+                return json.dumps({'matches': {}})
+            def __truediv__(self, other):
+                return FakePath(f'{self._path}/{other}')
+
+        def run_collect(guest_output):
+            with patch.object(m, 'guests', lambda: [('120', 'immich')]), \
+                 patch.object(m, 'read_host', lambda: '---REBOOT\n---IMAGES\n'), \
+                 patch.object(m, 'read_guest', lambda vmid: guest_output), \
+                 patch.object(m, 'Path', FakePath), \
+                 patch.object(m.subprocess, 'call', side_effect=lambda cmd: 0 if 'is-active' in cmd else 1):
+                urgent, _, _, _ = m.collect({}, now, False)
+            return [u for u in urgent if 'Immich ML' in u]
+
+        self.assertEqual(run_collect(guest_unexposed), [])
+        self.assertEqual(len(run_collect(guest_exposed)), 1)
+
 if __name__ == '__main__':
     unittest.main()
