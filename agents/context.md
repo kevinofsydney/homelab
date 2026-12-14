@@ -26,6 +26,8 @@ The owner authorized automatic PR merging for this project on 2026-10-27: "you c
 
 ## Next useful work
 
+2026-12-14: Updated the existing playback rule to [cinema mode](../docs/home-assistant.md). The same automation and helper remain in use. Template simulations passed. Verify actual playback, pause and restoration during the evening window.
+
 2026-12-14: Deployed the [Stage 2 trial approval path](../docs/ha-approved-actions.md) with independent Tailscale owner checks. A test must complete before household proposals unlock. Preserve the read-only status feed separately. Confirm private chat acceptance and service traces before reporting a physical change.
 
 2026-12-14: Owner-approved HAOS trial running on VM 160 with fixed memory, a trial guard and a successful backup. [Hermes diagnostics](../docs/ha-hermes-status.md) deployed read-only. Verified receiver restrictions and successive samples from the agent account. Check owner Telegram acceptance and remove trial access at rollback. Assisted control remains off.
