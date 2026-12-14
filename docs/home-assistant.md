@@ -13,10 +13,24 @@ Start with the [automation register](home-assistant-automations.md) for the thre
 | Startup | Reboot test passed. Autostart enabled with no explicit startup order. No existing guest was resized. |
 | Network | Virtio on vmbr0 with a VM firewall. Private HTTP on TCP 80 is limited to the workstation and monitoring guest. LAN discovery replies use UDP 56700 and 5353. Host and NAS management addresses and IPv6 egress are blocked. No public ingress or router changes. |
 | Backup | The existing three-day job includes VM 160. A manual non-pruning backup succeeded on the mounted QNAP export before onboarding. That archive predates the household configuration. Verify a newer backup before relying on it for recovery. |
-| Monitoring | The monitoring container reached the UI with HTTP 200. Creation of a dedicated Kuma monitor remains unverified. The host update watcher excludes VM 160. Keep that exception when redeploying the watcher. HAOS uses Supervisor updates. |
+| Monitoring | The [Kuma monitor](#uptime-kuma-monitor) checks the private homepage every minute. The host update watcher excludes VM 160. Keep that exception when redeploying the watcher. HAOS uses Supervisor updates. |
 | Access | The owner created the administrator account. The workstation stores a long-lived API token encrypted for its Windows user outside Git. Neither Hermes nor the diagnostics service receives that token. The LAN UI and local API use HTTP. Probe the landing page for reachability and authenticate API calls. Unauthenticated API probes produced repeated login warnings and were corrected. |
 
 The original [firewall example](../proxmox/firewall/home-assistant.fw.example) allows broader UI access on the old port. Do not apply it as the deployed policy. Compare the live rules with the private register before making changes.
+
+## Uptime Kuma monitor
+
+**Live on 14 December 2026.** Reopening the monitor confirmed the settings below and the existing Telegram provider assignment. Three consecutive checks returned HTTP 200 with the title present, one minute apart. Kuma reported a successful provider test and the test message was observed in the intended chat. No outage was simulated.
+
+### Setup and verification
+
+1. In the existing authenticated [Kuma](../compose/uptime-kuma/README.md) dashboard, search by name and URL. If a matching monitor exists, inspect it and report any differences without editing or duplicating it. Record the prior state and intended reversal in the private trial register.
+2. Confirm the existing Telegram provider's destination against the owner's designated alerts chat using private records or the authenticated chat. Keep tokens and chat identifiers private. If the destination is ambiguous, stop before sending. Use the existing provider without changing its settings.
+3. Create **Home Assistant** as an HTTP(s) Keyword monitor. Use GET on `http://<private-ha-address>/` with the exact keyword `<title>Home Assistant</title>`, inversion off and only HTTP 200 accepted. Use a 60-second heartbeat, two retries, a 60-second retry interval and a 10-second request timeout. Select the verified Telegram provider. Avoid unauthenticated API probes because they generate failed-login alerts.
+4. Reopen the saved monitor. Check its settings and provider assignment. Record three consecutive successful scheduled heartbeats with distinct timestamps. Send one provider test and verify receipt in the intended chat where possible. Record Kuma's send result and observed receipt separately. Keep Home Assistant running throughout.
+5. Record the monitor ID, evidence and rollback in the private register. Update this status and shared context with sanitised results. The check covers the web page only. Device control and automation execution require separate checks.
+
+**Rollback.** Before a planned trial shutdown, pause only the monitor created for this trial. If the trial resumes, re-enable it and verify fresh heartbeats. When retiring the trial with approval, match the recorded ID and URL, remove only that monitor and confirm the shared provider and other monitors are intact. Log the outcome in the private register.
 
 ## Household changes
 
@@ -45,7 +59,7 @@ Read-only checks include `qm status 160`, `qm config 160`, `systemctl status ha-
 
 ## End of trial
 
-1. Before the deadline, review approved actions and allow playback to stop. Verify the lamp was restored or deliberately overridden. Restore any vendor schedules paused for testing. Capture the current configuration privately and check backup coverage.
+1. Pause the [trial monitor](#uptime-kuma-monitor) before shutdown. Before the deadline, review approved actions and allow playback to stop. Verify the lamp was restored or deliberately overridden. Restore any vendor schedules paused for testing. Capture the current configuration privately and check backup coverage.
 2. Disable the three rules per the [register](home-assistant-automations.md). Stop new proposals first. Follow the two Hermes rollback procedures independently, including grants, skill, menu, services and keys. The expiry checks stop delivery but do not remove the configuration.
 3. While the UI is available, reconcile new pairings and authorizations with the owner. Revoke the operator token when retiring access. Preserve unrelated accounts and settings. Check whether third-party compatibility was already enabled before reverting it. Old archives may contain credentials.
 4. Confirm the VM is off. Leave it off for 24–48 hours and verify vendor apps, physical controls, lighting schedules, Alexa and Google Home. Record failures and the owner's keep or remove decision. Do not bypass the guard to restart the VM.
@@ -59,3 +73,4 @@ Read-only checks include `qm status 160`, `qm config 160`, `systemctl status ha-
 | Diagnostics and deployment record | [PR 49](https://github.com/kevinofsydney/homelab/pull/49) |
 | Independent approvals and restricted actions | [PR 50](https://github.com/kevinofsydney/homelab/pull/50) |
 | Evening cinema mode | [PR 51](https://github.com/kevinofsydney/homelab/pull/51) |
+| Homepage monitoring and Telegram verification | [PR 54](https://github.com/kevinofsydney/homelab/pull/54) |
