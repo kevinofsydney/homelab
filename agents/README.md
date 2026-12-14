@@ -10,6 +10,8 @@ Assume multiple coding agents, humans and sessions will contribute. A fresh agen
 4. [Repository overview](../README.md), [architecture](../docs/architecture.md), [security](../docs/security.md) and the relevant service runbook.
 5. The current Git branch, working tree, open PR and any task handoff relevant to the requested change.
 
+For Home Assistant requests, use the [automation handoff](handoffs/home-assistant-automations.md) to find the live rule, verify access, make an authorized edit and record the result.
+
 ## Maintain portable context
 
 Keep durable knowledge in plain Markdown and configuration under version control. Link to canonical documents instead of copying the same policy into several agent instruction files. When a tool needs a provider-specific adapter, keep it small and point it back to these files. A model or account change must not require reconstructing the project from a chat transcript.
