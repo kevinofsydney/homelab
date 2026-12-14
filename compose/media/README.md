@@ -31,6 +31,8 @@ $k = (Resolve-Path .local/media-guest-known_hosts).Path
 ssh.exe -N -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o "UserKnownHostsFile=$k" -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -L 127.0.0.1:5055:127.0.0.1:5055 -L 127.0.0.1:7878:127.0.0.1:7878 -L 127.0.0.1:8989:127.0.0.1:8989 -L 127.0.0.1:9696:127.0.0.1:9696 -L 127.0.0.1:8080:127.0.0.1:8080 "devops@$g"
 ```
 
+On Windows, `scripts/media-tunnel.ps1` keeps this tunnel open without a window. Run `.\scripts\media-tunnel.ps1 -Install` once. It registers a per-user logon task that reconnects the tunnel after sleep, network loss or an ssh exit, with backoff. It also restarts the tunnel when the forwarded Seerr port stops accepting connections. Use `-Status` to see the ports and the log tail, and `-Uninstall` to remove the task. The log is `.local/media-tunnel.log`. A plain tunnel in a terminal window dies when the workstation sleeps, and the workstation sleeps often.
+
 Then open `http://127.0.0.1:<port>` using the port table above. `ExitOnForwardFailure` stops the tunnel if any of these ports is already in use on the workstation. Close the other tunnel first.
 
 ## Owner setup checklist
