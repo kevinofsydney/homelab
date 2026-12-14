@@ -103,3 +103,7 @@ Command approvals arrive as Telegram buttons. **Always** adds a permanent entry 
 - **After a reboot:** nothing to do. Verified 2026-10-28: VM back in about 21 s, gateway active in about 22 s with no restarts and reconnected to Telegram, rootless Docker and the pinned image present, firewall rules intact, and the owner's next message answered.
 - **Gateway crash-looping:** `journalctl --user -u hermes-gateway -b`; a bad config or credential is the usual cause. Restore the previous config or rotate the credential.
 - **Rebuild from scratch:** clone the template (`scripts/clone-application-vm.sh` with the Hermes sizing), apply `proxmox/firewall/hermes.fw.example` as `101.fw`, then run `hermes-agent.yml`, `hermes-credential-helper.yml`, `hermes-rootless-packages.yml`, `hermes-rootless-user.yml`, `hermes-terminal-backend.yml` and `hermes-sandbox-config.yml`; re-enter credentials and run `hermes gateway install --start-on-login`. Memory and session history are lost unless backed up (todo 1).
+
+## Home Assistant trial
+
+The owner can request a restricted snapshot with `/homeassistant`. See [trial diagnostics](ha-hermes-status.md) for the additional Tailscale grant, limitations and rollback.
