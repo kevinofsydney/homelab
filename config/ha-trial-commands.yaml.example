@@ -1,0 +1,2 @@
+ha_trial_claim: "python3 -IB /config/ha_claim.py poll"
+ha_trial_ack: "python3 -IB /config/ha_claim.py {{ request_id | regex_replace('[^0-9a-f]', '') }}"
