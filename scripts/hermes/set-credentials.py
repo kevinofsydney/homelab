@@ -15,6 +15,8 @@ import tempfile
 FIELDS = {
     "telegram": ("TELEGRAM_BOT_TOKEN", re.compile(r"[0-9]+:[A-Za-z0-9_-]+")),
     "openrouter": ("OPENROUTER_API_KEY", re.compile(r"sk-or-[A-Za-z0-9_-]+")),
+    "opencode-go": ("OPENCODE_GO_API_KEY", re.compile(r"[A-Za-z0-9_-]{16,256}")),
+    "deepseek": ("DEEPSEEK_API_KEY", re.compile(r"sk-[A-Za-z0-9_-]{16,256}")),
     "owner": ("TELEGRAM_ALLOWED_USERS", re.compile(r"[1-9][0-9]{0,19}")),
     "exa": ("EXA_API_KEY", re.compile(r"[A-Za-z0-9_-]{16,128}")),
     "github": ("GITHUB_TOKEN", re.compile(r"github_pat_[A-Za-z0-9_]{20,255}")),
@@ -38,6 +40,8 @@ def check_value(field, value):
     """Return an error message when a well-formed value is still the wrong kind of credential."""
     if field == "n8n-mcp" and jwt_audience(value) != "mcp-server-api":
         return "Not an n8n instance MCP access token (expected aud mcp-server-api; an n8n REST API key has aud public-api)"
+    if field in {"opencode-go", "deepseek"} and value.startswith("sk-or-"):
+        return f"Looks like an OpenRouter key (sk-or-...); expected a {field} key"
     return None
 
 
