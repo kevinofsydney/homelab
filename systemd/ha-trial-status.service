@@ -1,0 +1,27 @@
+[Unit]
+Description=Home Assistant trial status
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+EnvironmentFile=/opt/ha-trial-status/status.env
+ExecStart=/usr/bin/python3 -IB /opt/ha-trial-status/ha_status.py
+Restart=on-failure
+RestartSec=15
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+MemoryMax=64M
+TasksMax=6
+
+[Install]
+WantedBy=multi-user.target

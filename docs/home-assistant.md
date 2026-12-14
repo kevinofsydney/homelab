@@ -1,10 +1,14 @@
 # Home Assistant OS trial VM
 
-**Status (2026-12-14): PREPARED, not deployed.** Readiness checked read-only; creating the VM needs owner approval. Feasibility evidence: [handoff](../agents/handoffs/home-assistant-feasibility.md).
+**Status (2026-12-14): deployed for a seven-day trial.** See [Hermes diagnostics](ha-hermes-status.md) for the read-only status path. Feasibility evidence: [handoff](../agents/handoffs/home-assistant-feasibility.md).
 
 A seven-day, reversible trial of Home Assistant OS (HAOS) as VM 160 on the Proxmox host. Household devices, vendor apps, Alexa and Google Home routines, router and Wi‑Fi settings stay as they are. Everything the trial adds is listed in the rollback register (ignored `.local/ha-trial-register.md`) before it is applied.
 
-## Readiness (2026-12-14, 13:15)
+## Live changes from the original plan
+
+The following historical plan is superseded where it differs. The guest has fixed 2048 MiB with ballooning disabled. A host timer checks available memory and swap-ins every minute and requests a graceful shutdown on sustained pressure or at expiry, after checking VM identity. The VM passed its reboot test and autostarts. The UI uses TCP 80 restricted to the workstation and monitoring guest. Do not run unauthenticated checks against /api/. The backup job includes the VM and an initial backup succeeded. The monitoring container reached the UI, but its monitor is pending. Core and ten device entries were verified after restart. An approved after-dark playback lighting automation is active. For rollback check lamp restoration and revoke the trial API token before shutdown. Reconcile the guard, status feed and trial entries against the private register. Destructive cleanup still requires owner approval.
+
+## Historical readiness and original proposal (2026-12-14, 13:15)
 
 | Check | Result |
 | --- | --- |
