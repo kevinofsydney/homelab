@@ -52,7 +52,7 @@ Use the first that fits; each is reversible.
 1. **Stop the bot and keep it stopped across reboots:** `systemctl --user disable --now hermes-gateway`.
 2. **Cut the bot off at Telegram** (works even if the VM is unreachable): BotFather → `/mybots` → the Hermes bot → API Token → **Revoke current token**.
 3. **Stop the whole VM** from the Proxmox host: `qm stop 101` (or `qm shutdown 101`). To keep it down after host reboots: `qm set 101 --onboot 0`.
-4. **Cut spending:** disable or delete the OpenRouter key on openrouter.ai.
+4. **Cut spending:** disable or delete the API keys at OpenCode Console (`opencode.ai/console`), OpenRouter (`openrouter.ai`), and DeepSeek (`platform.deepseek.com`).
 
 ## Credentials and where to revoke them
 
@@ -63,6 +63,8 @@ Stored in `/home/hermes/.hermes/.env` (owner `hermes`, mode 600), entered only t
 | `telegram` | `TELEGRAM_BOT_TOKEN` | The Hermes bot (`telegram.hermes_bot` in ignored `config/site.json`), groups disabled | BotFather → API Token → Revoke |
 | `owner` | `TELEGRAM_ALLOWED_USERS` | Owner's numeric ID only (not secret) | Edit with `--replace` |
 | `openrouter` | `OPENROUTER_API_KEY` | $10/month key limit | openrouter.ai → Keys |
+| `opencode-go` | `OPENCODE_GO_API_KEY` | OpenCode Go subscription quota | opencode.ai/console → Account → Personal API keys |
+| `deepseek` | `DEEPSEEK_API_KEY` | Prepaid balance / spending cap at DeepSeek | platform.deepseek.com → API keys |
 | `exa` | `EXA_API_KEY` | Exa account limits | dashboard.exa.ai → API keys |
 | `github` | `GITHUB_TOKEN` | Fine-grained PAT `hermes-homelab`: all repositories, Contents and Pull requests read/write, no Workflows/Administration/Secrets/Webhooks, no expiry (owner decision 2026-11-30; revoke it if it may have leaked). Acts as the owner | GitHub → Settings → Developer settings → Fine-grained tokens |
 | `n8n-mcp` | `N8N_MCP_TOKEN` | Instance-level MCP token (JWT `aud: mcp-server-api`); all 58 tools | n8n → Settings → Instance-level MCP → revoke the access token |
@@ -75,6 +77,8 @@ To rotate: create the new value at the provider, run `sudo -iu hermes hermes-sec
 ## Configuration
 
 `ansible/playbooks/hermes-sandbox-config.yml` holds the reviewed settings: sandbox image digest and limits, approvals (`manual` plus a deny list), checkpoints, redaction, telemetry off, Exa web search and the model. Change settings there first, then apply. The pre-hardening config is kept as `~/.hermes/config.yaml.pre-hardening-20261028`.
+
+**Model provider routing (owner decision 2026-12-15).** Primary: `opencode-go` (`deepseek-v4.1-flash`, base URL `https://opencode.ai/zen/go/v1`). Fallback chain (`fallback_providers`): `openrouter` (`deepseek/deepseek-v4.1-flash-1214`), then `deepseek` direct (`deepseek-flash`, base URL `https://api.deepseek.com/v1`). Rollback: restore `~/.hermes/config.yaml.pre-opencode-go-20261215` and restart `hermes-gateway`.
 
 **Self-administration (owner decision 2026-10-28).** `ansible/playbooks/hermes-self-admin.yml` gives `hermes` passwordless sudo, switches to the `local` backend and turns approval prompts off. The deny list still applies with approvals off. Accepted risk: a prompt injection or model mistake can do anything on VM 101 and read every Hermes credential; the Proxmox firewall still keeps it off the home network, and recovery is a snapshot or the 3-day backup plus rotating keys. Hermes asks the owner before an Ubuntu release upgrade so a snapshot can be taken first. To revert: restore `~/.hermes/config.yaml.pre-sudo-20261028`, remove `/etc/sudoers.d/60-hermes-admin`, restart the gateway.
 

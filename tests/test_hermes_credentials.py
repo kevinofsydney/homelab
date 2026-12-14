@@ -82,5 +82,28 @@ class CredentialsTests(unittest.TestCase):
         self.assertIsNone(pattern.fullmatch("too-short-secret"))
         self.assertIsNone(pattern.fullmatch("has space " + "a" * 32))
 
+    def test_opencode_go_key_format_and_guard(self):
+        key, pattern = module.FIELDS["opencode-go"]
+        self.assertEqual(key, "OPENCODE_GO_API_KEY")
+        valid = "sk-" + "a1b2c3d4" * 4
+        self.assertIsNotNone(pattern.fullmatch(valid))
+        self.assertIsNone(module.check_value("opencode-go", valid))
+        self.assertIsNotNone(pattern.fullmatch("oc_" + "a1b2c3d4" * 4))
+        self.assertIsNone(pattern.fullmatch("short"))
+        self.assertIsNone(pattern.fullmatch("has space " + "a" * 20))
+        openrouter_key = "sk-or-" + "a1b2c3d4" * 4
+        self.assertIsNotNone(module.check_value("opencode-go", openrouter_key))
+
+    def test_deepseek_key_format_and_guard(self):
+        key, pattern = module.FIELDS["deepseek"]
+        self.assertEqual(key, "DEEPSEEK_API_KEY")
+        valid = "sk-" + "a1b2c3d4" * 4
+        self.assertIsNotNone(pattern.fullmatch(valid))
+        self.assertIsNone(module.check_value("deepseek", valid))
+        self.assertIsNone(pattern.fullmatch("not-prefixed-" + "a1b2" * 6))
+        self.assertIsNone(pattern.fullmatch("sk-short"))
+        openrouter_key = "sk-or-" + "a1b2c3d4" * 4
+        self.assertIsNotNone(module.check_value("deepseek", openrouter_key))
+
 if __name__ == "__main__":
     unittest.main()

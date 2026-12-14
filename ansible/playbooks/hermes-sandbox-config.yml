@@ -30,8 +30,10 @@
       web.backend: exa
       terminal.docker_forward_env: '["GITHUB_TOKEN"]'
       terminal.docker_env: '{"GIT_CONFIG_COUNT": "3", "GIT_CONFIG_KEY_0": "credential.https://github.com.helper", "GIT_CONFIG_VALUE_0": "!f() { test \"$1\" = get && echo username=x-access-token && echo \"password=$GITHUB_TOKEN\"; }; f", "GIT_CONFIG_KEY_1": "user.name", "GIT_CONFIG_VALUE_1": "Hermes (kevinofsydney)", "GIT_CONFIG_KEY_2": "user.email", "GIT_CONFIG_VALUE_2": "22282813+kevinofsydney@users.noreply.github.com"}'
-      model.provider: openrouter
-      model.default: deepseek/deepseek-v4.1-flash-1017
+      model.provider: opencode-go
+      model.default: deepseek-v4.1-flash
+      model.base_url: https://opencode.ai/zen/go/v1
+      fallback_providers: '[{"provider": "openrouter", "model": "deepseek/deepseek-v4.1-flash-1214"}, {"provider": "deepseek", "model": "deepseek-flash"}]'
   tasks:
     - name: Require the reviewed guest
       ansible.builtin.assert:
