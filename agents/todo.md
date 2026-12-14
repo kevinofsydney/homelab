@@ -25,7 +25,7 @@ Rules for maintaining this file:
 | 19 | Self-host n8n on a dedicated VM | The cloud plan's execution cap limits the scheduled workflows; moving keeps them running at no extra cost | Yes: VM, firewall, tailnet policy, NAS export, credentials and start each need approval | 1-2 weeks elapsed, about 4 h of owner time | VM staged and enrolled on the private network. Workflow migration still unverified. See [deployment evidence](../compose/n8n/README.md#deployment-evidence) |
 | 20 | Finish the media Phase 1 infrastructure audit | Size the proposed media guest against representative host peaks | Read-only audit authorised. Phase 2 requires separate authorisation | Depends on representative workload overlap | Proxmox inventory, Week history, thin-pool guard, authenticated NAS storage and export checks, and Plex folder checks passed. Representative overlap remains open. See [audit handoff](handoffs/media-phase-1-audit.md) |
 | 21 | Close the accidental internet exposure and install the exposure watch | Router UPnP lets a QNAP torrent client publish port 6881 to the internet; nothing alerts on new exposure | Yes: router, QNAP and Proxmox host changes | ~30 min owner time | Exposure closed 2026-12-10 (UPnP, NAS torrent client, myQNAPcloud and Plex Remote Access off; router reviewed); watch installed and alerting. Waiting for the all-clear when Shodan drops its stale 6881 listing |
-| 22 | Receipts from Hermes to Paperless | Owner wants to send receipts to Hermes in Telegram and have them filed in Paperless | Yes: tailnet grant, Paperless account and token, Hermes secret | ~2 h | Plan drafted 2026-12-14; nothing built. See [receipts plan](../docs/hermes-paperless-receipts.md) |
+| 22 | Receipts and documents from Hermes to Paperless | Owner wants to send photos/PDFs to Hermes in Telegram, review proposed metadata, and file them in Paperless | Yes: Paperless account/token, n8n workflow import, VM 140 tailnet tag/grant, VM 101 skill deploy & secret | ~30 min owner setup + deploy | Steps 0 & 3 read-only checks passed 2026-12-14; Hermes skill, helper CLI, Ansible playbook, n8n workflow JSONs and unit tests prepared; live setup & deploy pending owner. See [receipts plan](../docs/hermes-paperless-receipts.md) |
 
 ## Detail
 
@@ -103,9 +103,9 @@ The 2026-12-10 audit found router UPnP on and TCP/UDP 6881 mapped to the QNAP by
 
 Closes when `exposure-watch --dry-run` on the host reports nothing exposed (InternetDB may lag up to a week), the router admin review in the audit is recorded, and the timer is enabled with a delivered Telegram message.
 
-### 22. Receipts from Hermes to Paperless
+### 22. Receipts and documents from Hermes to Paperless
 
-Start with step 0 of the [receipts plan](../docs/hermes-paperless-receipts.md): check that the Hermes gateway hands Telegram photos and PDFs to the agent as files. Closes when the plan's acceptance checks pass, including that the `hermes-uploader` token cannot list or download documents and that VM 101 still cannot reach Paperless.
+Steps 0 and 3 (read-only) passed on 2026-12-14: `Hermes Agent v1.0.3` caches Telegram photos (`~/.hermes/cache/images/`) and PDFs (`~/.hermes/cache/documents/`) readable by `hermes`; VM 140's `n8n-n8n-1` container (`3.6.2`) already reaches Paperless `/api/` (HTTP 200) while VM 101 is immediately refused on port 8000 (VM 140 is still untagged and reaches SSH/Kuma until tagged). Prepared in source (not deployed): `config/hermes/skills/paperless/`, `scripts/hermes/set-credentials.py` (`paperless-webhook`), `ansible/playbooks/hermes-paperless-ingest.yml`, `compose/n8n/workflows/{paperless-taxonomy,paperless-upload}.json`, and `tests/test_paperless_skill.py`. Next: owner completes Step 1 (Paperless `hermes-uploader` account, workflow and token) and Step 2 (import & bind n8n workflows), approves VM 101 deployment (Step 4) and VM 140 Tailscale tagging/grant tightening (Step 3), and runs Step 5 acceptance checks in [receipts plan](../docs/hermes-paperless-receipts.md). Closes when all acceptance checks pass, including that `hermes-uploader` cannot list or download documents or delete taxonomy items and VM 101 still cannot reach Paperless.
 
 ## Closed
 

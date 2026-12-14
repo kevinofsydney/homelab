@@ -75,5 +75,12 @@ class CredentialsTests(unittest.TestCase):
         self.assertIsNone(pattern.fullmatch("ghp_" + "a" * 36))
         self.assertIsNone(pattern.fullmatch("gho_" + "a" * 36))
 
+    def test_paperless_webhook_secret_format(self):
+        key, pattern = module.FIELDS["paperless-webhook"]
+        self.assertEqual(key, "PAPERLESS_WEBHOOK_SECRET")
+        self.assertIsNotNone(pattern.fullmatch("a1b2c3d4" * 8))
+        self.assertIsNone(pattern.fullmatch("too-short-secret"))
+        self.assertIsNone(pattern.fullmatch("has space " + "a" * 32))
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,680 @@
+{
+  "name": "Paperless | Upload (Hermes)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "paperless-upload",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {
+          "binaryPropertyName": "document"
+        }
+      },
+      "id": "upload-webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [160, 360],
+      "webhookId": "paperless-upload-hermes",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WEBHOOK_SECRET_CREDENTIAL_ID",
+          "name": "Paperless webhook secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const PAPERLESS_BASE_URL = 'http://REPLACE_HOME_SERVICES_TAILSCALE_IP:8000';\nconst MAX_BYTES = 20 * 1024 * 1024;\nconst ALLOWED_EXTS = new Set(['.jpg', '.jpeg', '.png', '.heic', '.heif', '.pdf']);\nconst ALLOWED_MIMES = new Set([\n  'image/jpeg',\n  'image/png',\n  'image/heic',\n  'image/heif',\n  'application/pdf',\n]);\n\nconst item = $input.first();\nconst body = item.json?.body ?? item.json ?? {};\nconst binary = item.binary ?? {};\nconst doc = binary.document;\n\nconst fail = (error) => [{ json: { valid: false, error } }];\n\nif (!doc) {\n  return fail('Missing binary file field \"document\"');\n}\n\nconst fileName = String(doc.fileName || 'upload.bin').trim();\nconst dotIndex = fileName.lastIndexOf('.');\nconst ext = dotIndex >= 0 ? fileName.slice(dotIndex).toLowerCase() : '';\nconst mimeType = String(doc.mimeType || '').toLowerCase().split(';')[0].trim();\n\nif (!ALLOWED_EXTS.has(ext) || (mimeType && !ALLOWED_MIMES.has(mimeType))) {\n  return fail(`Unsupported file type (${fileName}, ${mimeType || 'unknown MIME'}). Allowed: JPEG, PNG, HEIC, PDF.`);\n}\n\nconst fileBuf = await this.helpers.getBinaryDataBuffer(0, 'document');\nif (!fileBuf || fileBuf.length === 0) {\n  return fail('Uploaded file is empty');\n}\nif (fileBuf.length > MAX_BYTES) {\n  return fail(`File size ${fileBuf.length} bytes exceeds the ${MAX_BYTES} byte limit`);\n}\n\nconst title = String(body.title || '').trim();\nif (!title) {\n  return fail('Missing required field \"title\"');\n}\n\nconst created = String(body.created || '').trim();\nif (created && !/^\\d{4}-\\d{2}-\\d{2}$/.test(created)) {\n  return fail('Field \"created\" must use YYYY-MM-DD format');\n}\n\nconst correspondent = String(body.correspondent || '').trim();\nconst documentType = String(body.document_type || '').trim();\n\nlet rawTags = [];\nif (Array.isArray(body.tags)) {\n  rawTags = body.tags;\n} else if (typeof body.tags === 'string' && body.tags.trim()) {\n  const trimmed = body.tags.trim();\n  if (trimmed.startsWith('[')) {\n    try {\n      const parsed = JSON.parse(trimmed);\n      if (Array.isArray(parsed)) rawTags = parsed;\n    } catch {\n      return fail('Field \"tags\" is not valid JSON');\n    }\n  } else {\n    rawTags = trimmed.split(',');\n  }\n}\n\nconst seen = new Set();\nconst tags = [];\nfor (const entry of rawTags) {\n  const clean = String(entry || '').trim();\n  if (clean && !seen.has(clean.toLowerCase())) {\n    seen.add(clean.toLowerCase());\n    tags.push(clean);\n  }\n}\n\nreturn [\n  {\n    json: {\n      valid: true,\n      paperlessBaseUrl: PAPERLESS_BASE_URL,\n      fileName,\n      mimeType: mimeType || 'application/octet-stream',\n      fileSize: fileBuf.length,\n      title,\n      created,\n      correspondent,\n      documentType,\n      tags,\n    },\n    binary,\n  },\n];"
+      },
+      "id": "upload-validate",
+      "name": "Validate Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [380, 360]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "valid-check",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "upload-if-valid",
+      "name": "IF Valid",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [600, 360]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: $json.error }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "upload-respond-invalid",
+      "name": "Respond Validation Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [840, 560]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Validate Request').first().json.paperlessBaseUrl }}/api/tags/?page_size=1000",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "upload-get-tags",
+      "name": "Get Tags",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [840, 220],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_PAPERLESS_UPLOADER_CREDENTIAL_ID",
+          "name": "Paperless uploader"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Validate Request').first().json.paperlessBaseUrl }}/api/correspondents/?page_size=1000",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "upload-get-correspondents",
+      "name": "Get Correspondents",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1060, 220],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_PAPERLESS_UPLOADER_CREDENTIAL_ID",
+          "name": "Paperless uploader"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Validate Request').first().json.paperlessBaseUrl }}/api/document_types/?page_size=1000",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "upload-get-doc-types",
+      "name": "Get Document Types",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1280, 220],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_PAPERLESS_UPLOADER_CREDENTIAL_ID",
+          "name": "Paperless uploader"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const req = $('Validate Request').first().json;\nconst indexByLower = (nodeName) => {\n  const res = $(nodeName).first().json;\n  const map = new Map();\n  for (const row of Array.isArray(res?.results) ? res.results : []) {\n    if (typeof row?.name === 'string' && typeof row?.id === 'number') {\n      map.set(row.name.trim().toLowerCase(), { id: row.id, name: row.name.trim() });\n    }\n  }\n  return map;\n};\n\nconst tagsMap = indexByLower('Get Tags');\nconst corrMap = indexByLower('Get Correspondents');\nconst typeMap = indexByLower('Get Document Types');\n\nlet correspondentId = null;\nlet correspondentName = '';\nlet missingCorrespondent = '';\nif (req.correspondent) {\n  const hit = corrMap.get(req.correspondent.toLowerCase());\n  if (hit) {\n    correspondentId = hit.id;\n    correspondentName = hit.name;\n  } else {\n    missingCorrespondent = req.correspondent;\n  }\n}\n\nlet documentTypeId = null;\nlet documentTypeName = '';\nif (req.documentType) {\n  const hit = typeMap.get(req.documentType.toLowerCase());\n  if (hit) {\n    documentTypeId = hit.id;\n    documentTypeName = hit.name;\n  }\n}\n\nconst existingTagIds = [];\nconst existingTagNames = [];\nconst missingTags = [];\nfor (const tag of req.tags) {\n  const hit = tagsMap.get(tag.toLowerCase());\n  if (hit) {\n    existingTagIds.push(hit.id);\n    existingTagNames.push(hit.name);\n  } else {\n    missingTags.push(tag);\n  }\n}\n\nreturn [\n  {\n    json: {\n      correspondentId,\n      correspondentName,\n      missingCorrespondent,\n      documentTypeId,\n      documentTypeName,\n      existingTagIds,\n      existingTagNames,\n      missingTags,\n    },\n  },\n];"
+      },
+      "id": "upload-plan-resolution",
+      "name": "Plan Metadata Resolution",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1500, 220]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "need-correspondent",
+              "leftValue": "={{ $json.missingCorrespondent }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "upload-if-corr",
+      "name": "IF Need New Correspondent",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1720, 220]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Validate Request').first().json.paperlessBaseUrl }}/api/correspondents/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $json.missingCorrespondent }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "upload-create-corr",
+      "name": "Create Correspondent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1940, 120],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_PAPERLESS_UPLOADER_CREDENTIAL_ID",
+          "name": "Paperless uploader"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { id: null, name: '', skipped: true } }];"
+      },
+      "id": "upload-no-corr",
+      "name": "No New Correspondent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1940, 320]
+    },
+    {
+      "parameters": {
+        "jsCode": "const plan = $('Plan Metadata Resolution').first().json;\nconst corrStep = $input.first().json;\nconst createdCorrespondent = corrStep && !corrStep.skipped && typeof corrStep.id === 'number'\n  ? { id: corrStep.id, name: corrStep.name }\n  : null;\n\nconst correspondentId = createdCorrespondent ? createdCorrespondent.id : plan.correspondentId;\nconst correspondentName = createdCorrespondent ? createdCorrespondent.name : plan.correspondentName;\nconst createdCorrespondentName = createdCorrespondent ? createdCorrespondent.name : null;\n\nif (plan.missingTags.length === 0) {\n  return [\n    {\n      json: {\n        tagName: '',\n        correspondentId,\n        correspondentName,\n        createdCorrespondentName,\n      },\n    },\n  ];\n}\n\nreturn plan.missingTags.map((tagName) => ({\n  json: {\n    tagName,\n    correspondentId,\n    correspondentName,\n    createdCorrespondentName,\n  },\n}));"
+      },
+      "id": "upload-prepare-tags",
+      "name": "Prepare Missing Tags",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2160, 220]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "need-tags",
+              "leftValue": "={{ $json.tagName }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "upload-if-tags",
+      "name": "IF Need New Tags",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [2380, 220]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Validate Request').first().json.paperlessBaseUrl }}/api/tags/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $json.tagName }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "upload-create-tag",
+      "name": "Create Tag",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2600, 120],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_PAPERLESS_UPLOADER_CREDENTIAL_ID",
+          "name": "Paperless uploader"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { id: null, name: '', skipped: true } }];"
+      },
+      "id": "upload-no-tags",
+      "name": "No New Tags",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2600, 320]
+    },
+    {
+      "parameters": {
+        "jsCode": "const plan = $('Plan Metadata Resolution').first().json;\nconst prep = $('Prepare Missing Tags').first().json;\nconst createdTagIds = [];\nconst createdTagNames = [];\n\nfor (const item of $input.all()) {\n  const row = item.json;\n  if (row && !row.skipped && typeof row.id === 'number') {\n    createdTagIds.push(row.id);\n    createdTagNames.push(row.name);\n  }\n}\n\nreturn [\n  {\n    json: {\n      correspondentId: prep.correspondentId,\n      correspondentName: prep.correspondentName,\n      createdCorrespondentName: prep.createdCorrespondentName,\n      documentTypeId: plan.documentTypeId,\n      documentTypeName: plan.documentTypeName,\n      tagIds: [...plan.existingTagIds, ...createdTagIds],\n      tagNames: [...plan.existingTagNames, ...createdTagNames],\n      createdTagNames,\n    },\n  },\n];"
+      },
+      "id": "upload-collect-metadata",
+      "name": "Collect Resolved Metadata",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2820, 220]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "id": "upload-merge-file",
+      "name": "Merge File and Metadata",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [3040, 360]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first();\nconst meta = item.json;\nconst fileBuf = await this.helpers.getBinaryDataBuffer(0, 'document');\nconst boundary = '----N8nPaperless' + Date.now().toString(16) + Math.random().toString(16).slice(2);\nconst safeFilename = String(meta.fileName || 'upload.bin').replace(/[\\r\\n\"\\\\]/g, '_');\nconst mimeType = meta.mimeType || 'application/octet-stream';\n\nconst chunks = [];\nconst addField = (name, value) => {\n  chunks.push(\n    Buffer.from(\n      `--${boundary}\\r\\nContent-Disposition: form-data; name=\"${name}\"\\r\\n\\r\\n${value}\\r\\n`,\n      'utf8'\n    )\n  );\n};\n\naddField('title', meta.title);\nif (meta.created) addField('created', meta.created);\nif (meta.correspondentId !== null && meta.correspondentId !== undefined) {\n  addField('correspondent', String(meta.correspondentId));\n}\nif (meta.documentTypeId !== null && meta.documentTypeId !== undefined) {\n  addField('document_type', String(meta.documentTypeId));\n}\nfor (const tagId of Array.isArray(meta.tagIds) ? meta.tagIds : []) {\n  addField('tags', String(tagId));\n}\n\nchunks.push(\n  Buffer.from(\n    `--${boundary}\\r\\nContent-Disposition: form-data; name=\"document\"; filename=\"${safeFilename}\"\\r\\nContent-Type: ${mimeType}\\r\\n\\r\\n`,\n    'utf8'\n  )\n);\nchunks.push(fileBuf);\nchunks.push(Buffer.from(`\\r\\n--${boundary}--\\r\\n`, 'utf8'));\n\nconst bodyBuf = Buffer.concat(chunks);\nconst contentType = `multipart/form-data; boundary=${boundary}`;\nconst multipartBinary = await this.helpers.prepareBinaryData(\n  bodyBuf,\n  'paperless-post-document.multipart',\n  contentType\n);\n\nreturn [\n  {\n    json: {\n      ...meta,\n      multipartContentType: contentType,\n    },\n    binary: {\n      multipartBody: multipartBinary,\n    },\n  },\n];"
+      },
+      "id": "upload-build-multipart",
+      "name": "Build Multipart Body",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3260, 360]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.paperlessBaseUrl }}/api/documents/post_document/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "={{ $json.multipartContentType }}"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "multipartBody",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 45000
+        }
+      },
+      "id": "upload-post-paperless",
+      "name": "Upload to Paperless",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [3480, 360],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_PAPERLESS_UPLOADER_CREDENTIAL_ID",
+          "name": "Paperless uploader"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const resp = $input.first().json;\nconst meta = $('Build Multipart Body').first().json;\nconst status = Number(resp.statusCode ?? 500);\nconst rawBody = resp.body;\n\nif (status >= 200 && status < 300) {\n  const taskId = typeof rawBody === 'string'\n    ? rawBody.replace(/^\"|\"$/g, '').trim()\n    : rawBody;\n  return [\n    {\n      json: {\n        httpStatus: 200,\n        payload: {\n          ok: true,\n          task_id: taskId,\n          applied: {\n            title: meta.title,\n            created: meta.created || null,\n            correspondent: meta.correspondentName || null,\n            document_type: meta.documentTypeName || null,\n            tags: meta.tagNames || [],\n          },\n          created: {\n            correspondent: meta.createdCorrespondentName || null,\n            tags: meta.createdTagNames || [],\n          },\n        },\n      },\n    },\n  ];\n}\n\nreturn [\n  {\n    json: {\n      httpStatus: status >= 400 && status < 600 ? status : 502,\n      payload: {\n        ok: false,\n        status,\n        error: typeof rawBody === 'string' ? rawBody : JSON.stringify(rawBody),\n      },\n    },\n  },\n];"
+      },
+      "id": "upload-format-response",
+      "name": "Format Upload Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3700, 360]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.payload) }}",
+        "options": {
+          "responseCode": "={{ $json.httpStatus }}"
+        }
+      },
+      "id": "upload-respond",
+      "name": "Respond Upload Result",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [3920, 360]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Request": {
+      "main": [
+        [
+          {
+            "node": "IF Valid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Valid": {
+      "main": [
+        [
+          {
+            "node": "Get Tags",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge File and Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Validation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Tags": {
+      "main": [
+        [
+          {
+            "node": "Get Correspondents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Correspondents": {
+      "main": [
+        [
+          {
+            "node": "Get Document Types",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Document Types": {
+      "main": [
+        [
+          {
+            "node": "Plan Metadata Resolution",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Metadata Resolution": {
+      "main": [
+        [
+          {
+            "node": "IF Need New Correspondent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Need New Correspondent": {
+      "main": [
+        [
+          {
+            "node": "Create Correspondent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No New Correspondent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Correspondent": {
+      "main": [
+        [
+          {
+            "node": "Prepare Missing Tags",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "No New Correspondent": {
+      "main": [
+        [
+          {
+            "node": "Prepare Missing Tags",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Missing Tags": {
+      "main": [
+        [
+          {
+            "node": "IF Need New Tags",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Need New Tags": {
+      "main": [
+        [
+          {
+            "node": "Create Tag",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No New Tags",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Tag": {
+      "main": [
+        [
+          {
+            "node": "Collect Resolved Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "No New Tags": {
+      "main": [
+        [
+          {
+            "node": "Collect Resolved Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Resolved Metadata": {
+      "main": [
+        [
+          {
+            "node": "Merge File and Metadata",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge File and Metadata": {
+      "main": [
+        [
+          {
+            "node": "Build Multipart Body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Multipart Body": {
+      "main": [
+        [
+          {
+            "node": "Upload to Paperless",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload to Paperless": {
+      "main": [
+        [
+          {
+            "node": "Format Upload Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Upload Response": {
+      "main": [
+        [
+          {
+            "node": "Respond Upload Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "tags": []
+}
