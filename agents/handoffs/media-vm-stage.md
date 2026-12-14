@@ -1,6 +1,6 @@
 # Media guest provisioning
 
-Updated: 2026-12-10. The owner directed implementation to proceed after reviewing the [Phase 1 findings](media-phase-1-audit.md). The audit and source PRs merged after successful checks on their exact heads. [Audit PR #17](https://github.com/kevinofsydney/homelab/pull/17) · [Source PR #18](https://github.com/kevinofsydney/homelab/pull/18)
+Updated: 2026-12-14. The owner directed implementation to proceed after reviewing the [Phase 1 findings](media-phase-1-audit.md). The audit and source PRs merged after successful checks on their exact heads. [Audit PR #17](https://github.com/kevinofsydney/homelab/pull/17) · [Source PR #18](https://github.com/kevinofsydney/homelab/pull/18)
 
 ## Deployed and verified
 
@@ -40,5 +40,14 @@ Read-only check from the guest of each app's configuration and API. No settings 
 - qBittorrent: the default save path is `/data/downloads` and the incomplete path `/data/downloads/incomplete` is enabled. The `movies` and `tv` categories save to their NAS folders. A Web UI password is set and router port forwarding is disabled.
 - Seerr automatic search remains disabled pending sources.
 - An owner-reported "connection refused" on the admin UIs came from a workstation tunnel that forwarded only Seerr's port. The containers were healthy. The README now documents a single tunnel that forwards all five ports.
+
+## Owner setup check (2026-12-14)
+
+Read-only check after the owner completed the checklist:
+
+- Radarr, Sonarr and Prowlarr use Forms authentication.
+- The owner added one private-tracker indexer in Prowlarr, which synced to Radarr and Sonarr. Neither app reports any health warnings.
+- Seerr automatic search is enabled for Radarr. It is still disabled for Sonarr.
+- qBittorrent has no torrents yet and no category seeding limits. Incoming peer ports are still unpublished, so seeding is outbound-only until the owner approves opening a port.
 
 Keep machine addresses, the real NAS export values, host keys and authentication information out of Git. Existing local pin and address files are in ignored operator workspace storage. No new secrets need to be recorded.
