@@ -1,7 +1,8 @@
 # Keeps the media admin SSH tunnel open on a Windows operator workstation.
 # Every media web UI binds to guest loopback, so this tunnel is the only admin path.
 # Run with no switch to keep the tunnel open in this window. Use -Install to run it hidden
-# at every logon as the current user, -Uninstall to remove that task, and -Status to check it.
+# at logon and re-launch it every 5 minutes if it has stopped (a mutex keeps one copy),
+# -Uninstall to remove that task, and -Status to check it.
 # Site values come from the ignored operator workspace: .local/media-guest-address and
 # .local/media-guest-known_hosts. Nothing listens beyond workstation loopback.
 param(
@@ -69,7 +70,11 @@ if ($Uninstall) {
 if ($Install) {
     $action = New-ScheduledTaskAction -Execute 'powershell.exe' `
         -Argument "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$PSCommandPath`""
-    $trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
+    $logon = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
+    # Task Scheduler does not restart a task that exits, so re-launch every 5 minutes;
+    # a copy that finds the supervisor already running exits at once.
+    $repeat = New-ScheduledTaskTrigger -Once -At (Get-Date).Date -RepetitionInterval (New-TimeSpan -Minutes 5)
+    $trigger = @($logon, $repeat)
     $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
         -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew `
         -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -StartWhenAvailable
@@ -89,7 +94,10 @@ if ($address -notmatch '^[A-Za-z0-9.:_-]+$' -or $address.StartsWith('-')) { Writ
 
 # One copy only: a second copy would fail on the busy ports and loop.
 $mutex = New-Object System.Threading.Mutex($false, "Local\$TaskName")
-if (-not $mutex.WaitOne(0)) { Write-Host 'Another media tunnel is already running.'; exit 0 }
+try { $owned = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $owned = $true }
+if (-not $owned) { exit 0 }
+# A console Ctrl+C or close event killed an earlier supervisor; ignore Ctrl+C here.
+try { [Console]::TreatControlCAsInput = $true } catch { }
 
 $sshArgs = @('-N', '-T', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', '-o', 'UpdateHostKeys=no',
     '-o', "UserKnownHostsFile=$KnownHosts", '-o', 'ExitOnForwardFailure=yes',
@@ -115,7 +123,8 @@ while ($true) {
         continue
     }
     $started = Get-Date
-    $proc = Start-Process -FilePath 'ssh.exe' -ArgumentList $sshArgs -NoNewWindow -PassThru
+    # Own hidden console, so console events aimed at the supervisor do not reach ssh.
+    $proc = Start-Process -FilePath 'ssh.exe' -ArgumentList $sshArgs -WindowStyle Hidden -PassThru
     $null = $proc.Handle  # keep the handle so ExitCode is readable after exit
     Write-TunnelLog "Tunnel started (ssh pid $($proc.Id))."
     $misses = 0
