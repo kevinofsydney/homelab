@@ -2,7 +2,7 @@
 
 **Live on VM 160.** The seven-day trial began 14 December 2026 at 13:47:22 AEDT. The guard is set to request shutdown on 21 December at 13:47:22 AEDT. The owner has not approved permanent retention or destructive cleanup.
 
-To create or edit a rule, follow the [automation handoff](../agents/handoffs/home-assistant-automations.md). Start with the [automation register](home-assistant-automations.md) for the three enabled rules, test procedures and how to record changes. Use the ignored `.local/ha-trial-register.md` for site values, prior state and reversal details. The [feasibility review](../agents/handoffs/home-assistant-feasibility.md) and [original proposal at PR 48](https://github.com/kevinofsydney/homelab/blob/ae6193e72634828708947d22fa0a08592cd2e6ae/docs/home-assistant.md) are historical. In particular, the proposed memory floor and UI port changed.
+To create or edit a rule, follow the [automation handoff](../agents/handoffs/home-assistant-automations.md). Start with the [automation register](home-assistant-automations.md) for the three saved rules and their enabled states, test procedures and how to record changes. Use the ignored `.local/ha-trial-register.md` for site values, prior state and reversal details. The [feasibility review](../agents/handoffs/home-assistant-feasibility.md) and [original proposal at PR 48](https://github.com/kevinofsydney/homelab/blob/ae6193e72634828708947d22fa0a08592cd2e6ae/docs/home-assistant.md) are historical. In particular, the proposed memory floor and UI port changed.
 
 ## Deployment verified on 14 December
 
@@ -38,7 +38,7 @@ Ten trial integration entries were loaded at the last check. Existing integratio
 
 | Integration | Outcome and limits |
 | --- | --- |
-| LIFX | Five lights added by direct address. Readback verified. The owner approved cinema mode for one lamp only. No vendor schedules have been migrated or removed. |
+| LIFX | Five lights added by direct address. Readback verified. Cinema mode for one lamp was switched off by owner request on 15 December. No vendor schedules have been migrated or removed. |
 | Apple TV | Paired by the owner. YouTube reported play, pause and resume. Other apps and ad transitions remain untested. |
 | TP-Link | Two P100 fan plugs and two C200 cameras. The owner confirmed third-party compatibility and signed in through Home Assistant. No power or energy sensors on the plugs. The camera entries expose detection controls without motion-event sensors. Home Assistant live view is off. No recording or analytics were added. |
 | Areas | Three overlapping living areas became one with two aliases. The speaker, lamp, playback device, fan and camera share the area. Existing entity IDs were preserved. The private area snapshot records prior assignments. |
