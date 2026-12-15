@@ -2,17 +2,21 @@
 
 **Creating or editing a rule?** Follow the [agent handoff](../agents/handoffs/home-assistant-automations.md) for access, in-place edits, tests and rollback. The [Kuma uptime alert](home-assistant.md#uptime-kuma-monitor) runs outside Home Assistant.
 
-Checked 14 December 2026 against the Home Assistant state list, entity registry and saved automation configurations. Three automations were enabled. Only HA-001 changes a device without a fresh owner confirmation. The other two support Hermes. The [trial runbook](home-assistant.md) covers the VM and rollback.
+Checked 15 December 2026. HA-001 is switched off by owner request. The two Hermes rules remain enabled. The [trial runbook](home-assistant.md) covers the VM and rollback.
 
 | Record | Purpose | When it runs | Evidence still needed |
 | --- | --- | --- | --- |
-| [HA-001](#ha-001-cinema-mode) | Cinema mode | Apple TV playback and the evening boundary | Physical test after 20:00 |
+| [HA-001](#ha-001-cinema-mode) | Cinema mode | Off by owner request | Test only if re-enabled |
 | [HA-002](#ha-002-hermes-diagnostics) | Publish a status sample | Every minute until expiry | Check freshness from the owner's phone away from home |
 | [HA-003](#ha-003-approved-requests) | Collect an approved request | Every 15 seconds until expiry | Complete the owner test before a real action |
 
 ## HA-001 Cinema mode
 
-**Enabled · 14 December 2026 · queued.** The owner changed the earlier sunset and 10% dimming rule in place. There is only one playback automation. Its original ID and session helper are shared with diagnostics.
+**Off since 15 December 2026 by owner request.** The saved automation is unchanged. It was disabled during a pause. The lamp returned from 60% to its saved level of approximately 10% and the session helper returned to idle. Both Hermes rules stayed on. The diagnostics summary may report degraded while lighting is off. Leave the rule off until the owner requests otherwise.
+
+To edit or re-enable, open Settings > Automations & scenes > Automations and find the Apple TV lighting rule. Select its name to edit, or use its switch to enable it. Check that the helper is idle before enabling. The behaviour below applies only when enabled.
+
+**Original setup, 14 December 2026.** The owner changed the earlier sunset and 10% dimming rule in place. There is only one playback automation. Its original ID and session helper are shared with diagnostics.
 
 | Event | Effect on the single lounge lamp |
 | --- | --- |
