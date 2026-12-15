@@ -24,6 +24,10 @@ services:
     # Loopback only: reached through `tailscale serve` or an SSH tunnel, never the LAN.
     ports:
       - "127.0.0.1:5678:5678"
+    # Primary router DNS with a public fallback so containers do not depend solely on Tailscale DoH.
+    dns:
+      - ${N8N_DNS_PRIMARY:-1.1.1.1}
+      - ${N8N_DNS_SECONDARY:-1.0.0.1}
     environment:
       GENERIC_TIMEZONE: ${N8N_TIMEZONE:-Australia/Sydney}
       TZ: ${N8N_TIMEZONE:-Australia/Sydney}
@@ -68,6 +72,9 @@ services:
     image: docker.io/n8nio/n8n:3.6.0@sha256:6e7c9eea59389c901c62f32fa1ff7485bf111d5d197d787ec4c4e82aa0575a3d
     entrypoint: ["node", "/relay/telegram-relay.mjs"]
     read_only: true
+    dns:
+      - ${N8N_DNS_PRIMARY:-1.1.1.1}
+      - ${N8N_DNS_SECONDARY:-1.0.0.1}
     environment:
       RELAY_TARGET_URL: http://n8n:5678/webhook/${RELAY_WEBHOOK_PATH:-validation-only-path}
       TELEGRAM_ALLOWED_USER_IDS: ${TELEGRAM_ALLOWED_USER_IDS:-0}
