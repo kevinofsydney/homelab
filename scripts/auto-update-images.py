@@ -50,6 +50,12 @@ BACKUP_DIR = Path("/var/backups/homelab-auto-update")
 KEEP_BACKUPS = 4
 HEALTH_TIMEOUT = 300
 RATE_LIMIT_RETRIES = 5  # registry 429s, waiting up to 5 minutes each
+MANIFEST_WAIT_HOURS = 24
+MANIFEST_ATTEMPTS = 4
+MANIFEST_RETRY_DELAY = 5
+MANIFEST_MISSING_MARKERS = ("no such manifest", "manifest unknown", "not found")
+PULL_ATTEMPTS = 3
+PULL_RETRY_DELAY = 15
 FREE_SPACE_MARGIN = 1 << 30  # keep 1 GiB free after a snapshot
 VERSION_TAG = re.compile(r"^(v?)(\d+)\.(\d+)\.(\d+)$")
 
@@ -67,6 +73,34 @@ def run(cmd: list[str], check: bool = False, timeout: int = 900) -> subprocess.C
 
 def docker_inspect(kind: str, ref: str, fmt: str) -> str:
     return run(["docker", kind, "inspect", "--format", fmt, ref], check=True).stdout.strip()
+
+
+def manifest_exists(ref: str) -> bool:
+    """Return True if the image manifest exists in the remote registry."""
+    last_line = "unknown error"
+    for attempt in range(MANIFEST_ATTEMPTS):
+        res = run(["docker", "manifest", "inspect", ref], timeout=60)
+        if res.returncode == 0:
+            return True
+        combined = (res.stdout + "\n" + res.stderr).strip()
+        if any(marker in combined.lower() for marker in MANIFEST_MISSING_MARKERS):
+            return False
+        lines = [line.strip() for line in combined.splitlines() if line.strip()]
+        if lines:
+            last_line = lines[-1]
+        if attempt < MANIFEST_ATTEMPTS - 1:
+            time.sleep(MANIFEST_RETRY_DELAY * (attempt + 1))
+    raise RuntimeError(f"could not inspect manifest {ref}: {last_line}")
+
+
+def pull_image(ref: str) -> None:
+    """Pull an image with bounded retries on transient registry/network failures."""
+    for attempt in range(PULL_ATTEMPTS):
+        if run(["docker", "pull", "-q", ref]).returncode == 0:
+            return
+        if attempt < PULL_ATTEMPTS - 1:
+            time.sleep(PULL_RETRY_DELAY)
+    raise RuntimeError(f"could not pull {ref}")
 
 
 def describe(image_id: str, tag: str) -> str:
@@ -362,8 +396,7 @@ def check_service(app: dict, service: str, spec: dict, container: str | None, se
     running_ref = docker_inspect("container", container, "{{.Config.Image}}") if container else ""
 
     if "track" in spec:  # a moving tag
-        if run(["docker", "pull", "-q", spec["track"]]).returncode != 0:
-            raise RuntimeError(f"could not pull {spec['track']}")
+        pull_image(spec["track"])
         new_id = docker_inspect("image", spec["track"], "{{.Id}}")
         if new_id == running_id:
             return None
@@ -385,16 +418,39 @@ def check_service(app: dict, service: str, spec: dict, container: str | None, se
         if tag is None or (container and tag == current_tag):
             return None
     else:
-        tag, waiting = choose_version(current_tag, list_tags(image), spec.get("allow", "patch"),
-                                      spec.get("minor_wait_days", 0), seen.setdefault(image, {}), now)
-        result["waiting"] += [f"{service} {t}: new minor version, waiting "
-                              f"{spec.get('minor_wait_days', 0)} days after first seen" for t in waiting]
-        chosen[service] = tag or current_tag
-        if not tag:
-            return None
+        companions = [s_spec["image"] for s_spec in app["services"].values()
+                      if s_spec.get("same_version_as") == service]
+        candidate_tags = list_tags(image)
+        first_seen = seen.setdefault(image, {})
+        reported_waiting = False
+        while True:
+            tag, waiting = choose_version(
+                current_tag, candidate_tags, spec.get("allow", "patch"),
+                spec.get("minor_wait_days", 0), first_seen, now,
+            )
+            if not reported_waiting:
+                result["waiting"] += [f"{service} {t}: new minor version, waiting "
+                                      f"{spec.get('minor_wait_days', 0)} days after first seen" for t in waiting]
+                reported_waiting = True
+            if not tag:
+                chosen[service] = current_tag
+                return None
+            refs = [f"{image}:{tag}", *(f"{comp}:{tag}" for comp in companions)]
+            missing = [r for r in refs if not manifest_exists(r)]
+            if not missing:
+                break
+            age = now - first_seen.get(tag, now)
+            if age < MANIFEST_WAIT_HOURS * 3600:
+                result["waiting"].append(
+                    f"{service} {tag}: image not yet published in registry, waiting"
+                )
+                candidate_tags = [t for t in candidate_tags if t != tag]
+                continue
+            raise RuntimeError(f"image not published after {MANIFEST_WAIT_HOURS}h: {', '.join(missing)}")
     ref = f"{image}:{tag}"
-    if run(["docker", "pull", "-q", ref]).returncode != 0:
-        raise RuntimeError(f"could not pull {ref}")
+    pull_image(ref)
+    if "same_version_as" not in spec:
+        chosen[service] = tag
     digest = repo_digest(docker_inspect("image", ref, "{{.Id}}"), ref).split("@", 1)[1]
     return {"service": service, "spec": spec, "container": container,
             "old": current_tag or "not running", "new": tag, "image": f"{ref}@{digest}"}
@@ -418,6 +474,8 @@ def update_app(app: dict, stamp: str, dry_run: bool, seen: dict | None = None,
     # Leaders first, so companions know which version to follow.
     for service in sorted(services, key=lambda s: "same_version_as" in services[s]):
         spec = services[service]
+        if spec.get("same_version_as") in blocked:
+            continue
         container = container_of(app, service)
         if not container and "same_version_as" not in spec:
             result["failed"].append(f"{service}: not running, skipped")

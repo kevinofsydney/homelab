@@ -1,6 +1,9 @@
 import importlib.util
 import json
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location('update_watch', 'update-watch.py')
@@ -165,6 +168,119 @@ class UpdateWatchTests(unittest.TestCase):
 
         self.assertEqual(run_collect(guest_unexposed), [])
         self.assertEqual(len(run_collect(guest_exposed)), 1)
+
+    def test_fleet_running_detects_activating_oneshot(self):
+        res = subprocess.CompletedProcess(['systemctl'], 0, 'inactive\nactivating\ninactive\ninactive\n', '')
+        with patch.object(m.subprocess, 'run', return_value=res):
+            self.assertTrue(m.fleet_running())
+        res_idle = subprocess.CompletedProcess(['systemctl'], 0, 'inactive\ninactive\nfailed\ninactive\n', '')
+        with patch.object(m.subprocess, 'run', return_value=res_idle):
+            self.assertFalse(m.fleet_running())
+
+    def test_security_patches_grouped_and_wait_13_hours(self):
+        now = 1797472327
+        pkgs = '\n'.join([
+            f'pkg{i}/noble-security 1.1 amd64 [upgradable from: 1.0]' for i in range(6)
+        ])
+        fleet = json.dumps({'apps': False, 'packages': 0, 'healthy': True, 'last': {'all': now}})
+        guest_out = f'{pkgs}\n---REBOOT\n---IMAGES\n---AUTOUPDATE\n---FLEET\n{fleet}\n---PORTS\n'
+
+        class FakeStat:
+            st_mtime = now
+
+        class FakePath:
+            def __init__(self, path):
+                self._path = str(path)
+            def exists(self):
+                return True
+            def stat(self):
+                return FakeStat()
+            def read_text(self):
+                return json.dumps({'matches': {}})
+            def __truediv__(self, other):
+                return FakePath(f'{self._path}/{other}')
+
+        def run_with_age(hours):
+            state = {'first_seen': {f'150|pkg{i}': now - hours * 3600 for i in range(6)}}
+            with patch.object(m, 'guests', lambda: [('150', 'media')]), \
+                 patch.object(m, 'read_host', lambda: '---REBOOT\n---IMAGES\n'), \
+                 patch.object(m, 'read_guest', lambda vmid: guest_out), \
+                 patch.object(m, 'Path', FakePath), \
+                 patch.object(m.subprocess, 'call', side_effect=lambda cmd: 0 if 'is-active' in cmd else 1):
+                urgent, _, _, _ = m.collect(state, now, False)
+            return [u for u in urgent if 'security patch' in u]
+
+        self.assertEqual(run_with_age(6), [])
+        grouped = run_with_age(13)
+        self.assertEqual(grouped, ['media · 6 security patches overdue (pkg0, pkg1, pkg2, pkg3, …). Check apt.'])
+
+    def test_failed_unit_suppresses_redundant_overdue_alert(self):
+        now = 1797472327
+        fleet = json.dumps({'apps': False, 'packages': 0, 'healthy': True, 'last': {'all': now}})
+        guest_out = f'---REBOOT\n---IMAGES\n---AUTOUPDATE\n---FLEET\n{fleet}\n---PORTS\n'
+
+        class FakeStat:
+            def __init__(self, mtime):
+                self.st_mtime = mtime
+
+        class FakePath:
+            def __init__(self, path):
+                self._path = str(path)
+            def exists(self):
+                return True
+            def stat(self):
+                return FakeStat(now if 'notices.json' in self._path else 0)
+            def read_text(self):
+                return json.dumps({'matches': {}})
+            def __truediv__(self, other):
+                return FakePath(f'{self._path}/{other}')
+
+        def fake_call(cmd):
+            if 'is-active' in cmd:
+                return 0
+            if 'is-failed' in cmd and cmd[-1] == 'fleet@images':
+                return 0
+            return 1
+
+        with patch.object(m, 'guests', lambda: [('120', 'immich')]), \
+             patch.object(m, 'read_host', lambda: '---REBOOT\n---IMAGES\n'), \
+             patch.object(m, 'read_guest', lambda vmid: guest_out), \
+             patch.object(m, 'Path', FakePath), \
+             patch.object(m.subprocess, 'call', fake_call):
+            urgent, _, _, _ = m.collect({}, now, False)
+        self.assertIn('fleet@images failed. Inspect the system journal.', urgent)
+        self.assertNotIn('images job overdue. Check fleet@images.', urgent)
+        self.assertIn('security job overdue. Check fleet@security.', urgent)
+
+    def test_urgent_alerts_only_on_new_items_and_full_clear(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state_path = Path(tmp) / 'state.json'
+            sent = []
+            with patch.object(m, 'STATE', state_path), \
+                 patch.object(m, 'fleet_running', return_value=False), \
+                 patch.object(m, 'send', sent.append), \
+                 patch.object(m.sys, 'argv', ['update-watch', '--urgent']):
+                # 1. Two initial urgent items -> sends alert.
+                with patch.object(m, 'collect', return_value=(['a', 'b'], [], [], {})), \
+                     patch.object(m.time, 'time', return_value=1000):
+                    m.main()
+                self.assertEqual(len(sent), 1)
+                # 2. Partial recovery ('b' clears, 'a' remains) -> must NOT re-alert.
+                with patch.object(m, 'collect', return_value=(['a'], [], [], {})), \
+                     patch.object(m.time, 'time', return_value=1900):
+                    m.main()
+                self.assertEqual(len(sent), 1)
+                # 3. Previously cleared item 'b' recurs -> sends alert again.
+                with patch.object(m, 'collect', return_value=(['a', 'b'], [], [], {})), \
+                     patch.object(m.time, 'time', return_value=2800):
+                    m.main()
+                self.assertEqual(len(sent), 2)
+                # 4. All urgent items clear -> sends 'Previous urgent alerts cleared'.
+                with patch.object(m, 'collect', return_value=([], [], [], {})), \
+                     patch.object(m.time, 'time', return_value=3700):
+                    m.main()
+                self.assertEqual(len(sent), 3)
+                self.assertIn('Previous urgent alerts cleared', sent[-1])
 
 if __name__ == '__main__':
     unittest.main()

@@ -244,5 +244,151 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(self.commands, [])
 
 
+class ManifestAndPullTests(unittest.TestCase):
+    """Tests for manifest availability checks, companion blocking, and pull retries."""
+
+    def setUp(self):
+        self.app = {
+            "name": "immich", "compose_dir": "/opt/homelab/compose/immich",
+            "compose": ["compose"], "deploy": ["deploy", "--apply"],
+            "services": {
+                "immich-server": {"image": "ghcr.io/immich-app/immich-server", "allow": "minor",
+                                  "minor_wait_days": 1},
+                "immich-machine-learning": {"image": "ghcr.io/immich-app/immich-machine-learning",
+                                            "same_version_as": "immich-server"},
+            },
+        }
+
+    def test_unpublished_manifest_under_24h_waits_without_failing(self):
+        seen, chosen = {}, {}
+        result = {"updated": [], "failed": [], "current": [], "waiting": []}
+        inspects = {
+            ("container", "c-srv", "{{.Image}}"): "sha256:old",
+            ("container", "c-srv", "{{.Config.Image}}"): "ghcr.io/immich-app/immich-server:v3.4.2@sha256:old",
+        }
+        with patch.object(m, "docker_inspect", lambda k, r, f: inspects[(k, r, f)]), \
+             patch.object(m, "list_tags", lambda img: ["v3.4.3"]), \
+             patch.object(m, "manifest_exists", return_value=False), \
+             patch.object(m, "pull_image") as pull:
+            cand = m.check_service(self.app, "immich-server", self.app["services"]["immich-server"],
+                                   "c-srv", seen, 1000.0, chosen, result)
+        self.assertIsNone(cand)
+        self.assertEqual(chosen["immich-server"], "v3.4.2")
+        self.assertTrue(any("v3.4.3: image not yet published" in w for w in result["waiting"]))
+        pull.assert_not_called()
+
+    def test_unpublished_manifest_falls_back_to_older_published_tag(self):
+        seen, chosen = {}, {}
+        result = {"updated": [], "failed": [], "current": [], "waiting": []}
+        inspects = {
+            ("container", "c-srv", "{{.Image}}"): "sha256:old",
+            ("container", "c-srv", "{{.Config.Image}}"): "ghcr.io/immich-app/immich-server:v3.4.2@sha256:old",
+            ("image", "ghcr.io/immich-app/immich-server:v3.4.3", "{{.Id}}"): "sha256:new",
+            ("image", "sha256:new", "{{json .RepoDigests}}"):
+                '["ghcr.io/immich-app/immich-server@sha256:abc"]',
+        }
+        published = {
+            "ghcr.io/immich-app/immich-server:v3.4.3": True,
+            "ghcr.io/immich-app/immich-machine-learning:v3.4.3": True,
+            "ghcr.io/immich-app/immich-server:v3.4.4": False,
+        }
+        with patch.object(m, "docker_inspect", lambda k, r, f: inspects[(k, r, f)]), \
+             patch.object(m, "list_tags", lambda img: ["v3.4.3", "v3.4.4"]), \
+             patch.object(m, "manifest_exists", lambda ref: published.get(ref, False)), \
+             patch.object(m, "pull_image") as pull:
+            cand = m.check_service(self.app, "immich-server", self.app["services"]["immich-server"],
+                                   "c-srv", seen, 1000.0, chosen, result)
+        self.assertEqual(cand["new"], "v3.4.3")
+        self.assertEqual(chosen["immich-server"], "v3.4.3")
+        pull.assert_called_once_with("ghcr.io/immich-app/immich-server:v3.4.3")
+
+    def test_unpublished_manifest_over_24h_raises(self):
+        seen = {"ghcr.io/immich-app/immich-server": {"v3.4.3": 1000.0}}
+        result = {"updated": [], "failed": [], "current": [], "waiting": []}
+        inspects = {
+            ("container", "c-srv", "{{.Image}}"): "sha256:old",
+            ("container", "c-srv", "{{.Config.Image}}"): "ghcr.io/immich-app/immich-server:v3.4.2@sha256:old",
+        }
+        with patch.object(m, "docker_inspect", lambda k, r, f: inspects[(k, r, f)]), \
+             patch.object(m, "list_tags", lambda img: ["v3.4.3"]), \
+             patch.object(m, "manifest_exists", return_value=False):
+            with self.assertRaises(RuntimeError):
+                m.check_service(self.app, "immich-server", self.app["services"]["immich-server"],
+                                "c-srv", seen, 1000.0 + m.MANIFEST_WAIT_HOURS * 3600, {}, result)
+
+    def test_missing_companion_manifest_defers_leader(self):
+        seen, chosen = {}, {}
+        result = {"updated": [], "failed": [], "current": [], "waiting": []}
+        inspects = {
+            ("container", "c-srv", "{{.Image}}"): "sha256:old",
+            ("container", "c-srv", "{{.Config.Image}}"): "ghcr.io/immich-app/immich-server:v3.4.2@sha256:old",
+        }
+        published = {
+            "ghcr.io/immich-app/immich-server:v3.4.3": True,
+            "ghcr.io/immich-app/immich-machine-learning:v3.4.3": False,
+        }
+        with patch.object(m, "docker_inspect", lambda k, r, f: inspects[(k, r, f)]), \
+             patch.object(m, "list_tags", lambda img: ["v3.4.3"]), \
+             patch.object(m, "manifest_exists", lambda ref: published[ref]), \
+             patch.object(m, "pull_image") as pull:
+            cand = m.check_service(self.app, "immich-server", self.app["services"]["immich-server"],
+                                   "c-srv", seen, 1000.0, chosen, result)
+        self.assertIsNone(cand)
+        self.assertEqual(chosen["immich-server"], "v3.4.2")
+        pull.assert_not_called()
+
+    def test_leader_pull_failure_skips_companion_check(self):
+        called = []
+
+        def check(app, service, spec, container, seen, now, chosen, result):
+            called.append(service)
+            raise RuntimeError("could not pull ghcr.io/immich-app/immich-server:v3.4.3")
+
+        with patch.object(m, "deploy_check", lambda app: True), \
+             patch.object(m, "container_of", lambda app, s: f"id-{s}"), \
+             patch.object(m, "check_service", check):
+            result = m.update_app(self.app, "20261217T000000Z", dry_run=False)
+        self.assertEqual(called, ["immich-server"])
+        self.assertEqual(len(result["failed"]), 1)
+
+    def test_pull_image_retries_transient_error(self):
+        results = [
+            subprocess.CompletedProcess(["docker", "pull"], 1, "", "network blip"),
+            subprocess.CompletedProcess(["docker", "pull"], 0, "", ""),
+        ]
+        sleeps = []
+        with patch.object(m, "run", side_effect=results), \
+             patch.object(m.time, "sleep", sleeps.append):
+            m.pull_image("ghcr.io/immich-app/immich-server:v3.4.3")
+        self.assertEqual(sleeps, [m.PULL_RETRY_DELAY])
+
+    def test_manifest_exists_retries_rate_limit_and_succeeds(self):
+        results = [
+            subprocess.CompletedProcess(["docker", "manifest"], 1, "", "toomanyrequests: retry-after: 1ms"),
+            subprocess.CompletedProcess(["docker", "manifest"], 0, "{}", ""),
+        ]
+        sleeps = []
+        with patch.object(m, "run", side_effect=results), \
+             patch.object(m.time, "sleep", sleeps.append):
+            self.assertTrue(m.manifest_exists("ghcr.io/immich-app/immich-machine-learning:v3.4.3"))
+        self.assertEqual(sleeps, [m.MANIFEST_RETRY_DELAY])
+
+    def test_manifest_exists_returns_false_immediately_when_missing(self):
+        res = subprocess.CompletedProcess(["docker", "manifest"], 1, "", "no such manifest: ghcr.io/x:v1")
+        with patch.object(m, "run", return_value=res), \
+             patch.object(m.time, "sleep") as sleep:
+            self.assertFalse(m.manifest_exists("ghcr.io/x:v1"))
+        sleep.assert_not_called()
+
+    def test_manifest_exists_raises_when_rate_limit_persists(self):
+        res = subprocess.CompletedProcess(["docker", "manifest"], 1, "", "toomanyrequests: retry-after: 1ms")
+        sleeps = []
+        with patch.object(m, "run", return_value=res), \
+             patch.object(m.time, "sleep", sleeps.append):
+            with self.assertRaises(RuntimeError):
+                m.manifest_exists("ghcr.io/immich-app/immich-machine-learning:v3.4.3")
+        self.assertEqual(len(sleeps), m.MANIFEST_ATTEMPTS - 1)
+
+
 if __name__ == "__main__":
     unittest.main()

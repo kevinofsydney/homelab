@@ -6,7 +6,7 @@ Daily, the Proxmox host checks itself and every running VM for out-of-date criti
 
 ## Current delivery
 
-The host reads the existing target configuration in memory and sends multiline plain text directly through the Telegram Bot API. It checks the acknowledgement before updating delivery state. Backup and exposure matchers are unchanged. No guest receives a bot credential. Use `update-watch --dry-run` or `update-watch --urgent --dry-run`. The urgent path skips normal maintenance interruptions. A weekly heartbeat and daily change summaries are separate from urgent reminders. Routine app waits are silent.
+The host reads the existing target configuration in memory and sends multiline plain text directly through the Telegram Bot API. It checks the acknowledgement before updating delivery state. Backup and exposure matchers are unchanged. No guest receives a bot credential. Use `update-watch --dry-run` or `update-watch --urgent --dry-run`. The urgent path defers while any `fleet@*` oneshot unit is active or activating (`systemctl show -p ActiveState`), alerts immediately only when new urgent items appear (or on the 24-hour reminder or when all urgent items clear), suppresses redundant `<job> job overdue` lines when `fleet@<job>` is already failed, and groups overdue `-security` packages into one alert line per VM after 13 hours (two full 6-hour security cycles). A weekly heartbeat and daily change summaries are separate from urgent reminders. Routine app waits are silent.
 
 ## Time-boxed KEV waivers
 
