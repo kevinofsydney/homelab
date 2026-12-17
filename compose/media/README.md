@@ -12,7 +12,7 @@ Seerr, Radarr, Sonarr, Prowlarr and qBittorrent run in one Compose project on th
 | Prowlarr | 3.1.0.5799-ls171 | 9696 |
 | qBittorrent | 5.3.1_v2.1.3-ls492 | 8080 |
 
-The LinuxServer.io images use the configured non-root identity and a per-container `/run` tmpfs owned by that identity. Seerr uses its upstream UID and GID 1000. Every port binds to guest loopback. Use an SSH tunnel for administration. After reviewing Tailnet policy, publish only Seerr through private Tailscale Serve. Keep Plex authorization, indexer credentials, API keys and the qBittorrent password in private app state. [Seerr Docker guide](https://docs.seerr.dev/getting-started/docker/) · [LinuxServer.io non-root configuration](https://docs.linuxserver.io/misc/non-root/)
+The LinuxServer.io images use the configured non-root identity and a per-container `/run` tmpfs owned by that identity. Seerr uses its upstream UID and GID 1000. Every container port binds to guest loopback. Tailscale Serve publishes Seerr and, since 2026-12-17 with owner approval, the four admin UIs to the Tailnet only (see below). The SSH tunnel remains a fallback. Keep Plex authorization, indexer credentials, API keys and the qBittorrent password in private app state. [Seerr Docker guide](https://docs.seerr.dev/getting-started/docker/) · [LinuxServer.io non-root configuration](https://docs.linuxserver.io/misc/non-root/)
 
 ## Guest preparation and startup
 
@@ -21,19 +21,34 @@ The LinuxServer.io images use the configured non-root identity and a per-contain
 3. Create a root-owned `compose/media/.env` with mode `0600` from `.env.example` on the guest. Run `sudo bash scripts/deploy-media.sh --check`. It checks the exact mount, rejects redirected paths and nested mounts, tests access as the numeric media identity, and renders Compose.
 4. Install `systemd/homelab-media.service` for the checkout at `/opt/homelab` and enable it when deployment is approved. Start the unit to use the same gate. Compose has container restart disabled so it cannot auto-start against a missing mount. Verify the service, health checks and private ports.
 
-## Admin access from the operator workstation
+## Admin access
 
-Every web port binds to guest loopback, so a tunnel reaches only the ports it forwards. A tunnel that forwards only Seerr's port leaves the other admin UIs refusing connections on the workstation while their containers stay healthy. To reach all five from one tunnel, run this from the repository folder in PowerShell. It reads the guest address and pinned host key from the ignored operator workspace. Keep the window open while you use the UIs.
+Tailscale Serve on the guest publishes each UI under the guest's Tailnet name, reachable only from the Tailnet:
+
+| UI | Tailnet URL | Serve mode |
+| --- | --- | --- |
+| Seerr | `https://<media-tailnet-name>/` | HTTPS 443 |
+| Radarr | `http://<media-tailnet-name>:7878/` | HTTP |
+| Sonarr | `http://<media-tailnet-name>:8989/` | HTTP |
+| Prowlarr | `http://<media-tailnet-name>:9696/` | HTTP |
+| qBittorrent | `https://<media-tailnet-name>:8080/` | HTTPS |
+
+To apply on the guest: `sudo tailscale serve --bg --http=<port> http://127.0.0.1:<port>` for the *arr ports, and `--https=8080` for qBittorrent. To remove one: `sudo tailscale serve --http=<port> off` or `--https=<port> off`. Serve keeps this configuration across reboots.
+
+- **Why the *arr apps use HTTP.** Radarr, Sonarr and Prowlarr build absolute `http://` login redirects. They ignore `X-Forwarded-Proto`, because Docker's port proxy makes requests arrive from the bridge gateway rather than loopback. Behind HTTPS Serve, that redirect lands on an HTTPS-only port and fails. The Tailnet's WireGuard link already encrypts the plain-HTTP Serve traffic. qBittorrent uses relative redirects, so it stays on HTTPS.
+- **Login enforcement.** It was checked before publishing. The *arr apps use Forms authentication with "Authentication Required: Enabled", so proxied loopback requests cannot bypass login. qBittorrent's localhost bypass is off. Over the Tailnet, unauthenticated pages redirect to the login page, the APIs return 401 or 403, and a qBittorrent login through Serve succeeds.
+- **Who can connect.** The guest's effective packet filter admits every device on the owner's Tailnet account, which includes household devices signed in to that account. Each app's own login is the remaining control. To limit the admin ports to specific devices, add a Tailnet policy grant.
+- **Client DNS.** A client needs "Use Tailscale DNS" enabled to resolve the name. Otherwise use the guest's Tailnet address, which works for the HTTP ports. The HTTPS ports will then show a certificate name warning.
+
+### SSH tunnel fallback
+
+Each web UI is still bound to loopback on the guest, so an SSH tunnel also works. On Windows, `scripts/media-tunnel.ps1` runs one: use `-Install`, `-Status` or `-Uninstall`. It registers a per-user task that starts at logon and re-launches every 5 minutes if it has stopped, and reconnects after sleep or network loss. Then use `http://127.0.0.1:<port>`. The manual equivalent from the repository folder:
 
 ```powershell
 $g = (Get-Content -LiteralPath .local/media-guest-address -Raw).Trim()
 $k = (Resolve-Path .local/media-guest-known_hosts).Path
 ssh.exe -N -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o "UserKnownHostsFile=$k" -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -L 127.0.0.1:5055:127.0.0.1:5055 -L 127.0.0.1:7878:127.0.0.1:7878 -L 127.0.0.1:8989:127.0.0.1:8989 -L 127.0.0.1:9696:127.0.0.1:9696 -L 127.0.0.1:8080:127.0.0.1:8080 "devops@$g"
 ```
-
-On Windows, `scripts/media-tunnel.ps1` keeps this tunnel open without a window. Run `.\scripts\media-tunnel.ps1 -Install` once. It registers a per-user task that starts at logon and re-launches every 5 minutes if the supervisor has stopped. The supervisor reconnects the tunnel after sleep, network loss or an ssh exit, with backoff. It also restarts the tunnel when the forwarded Seerr port stops accepting connections. Use `-Status` to see the ports and the log tail, and `-Uninstall` to remove the task. The log is `.local/media-tunnel.log`. A plain tunnel in a terminal window dies when the workstation sleeps, and the workstation sleeps often.
-
-Then open `http://127.0.0.1:<port>` using the port table above. `ExitOnForwardFailure` stops the tunnel if any of these ports is already in use on the workstation. Close the other tunnel first.
 
 ## Owner setup checklist
 
