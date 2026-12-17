@@ -65,4 +65,11 @@ Read-only check after the owner completed the checklist:
 - Verified from the operator workstation over the Tailnet: the login pages load (HTTP 200 after redirect), unauthenticated APIs return 401 for the *arr apps and 403 for qBittorrent, a qBittorrent login through Serve succeeds, and Seerr is unchanged. Before publishing, the *arr apps were confirmed to have Forms authentication with "Authentication Required: Enabled", and qBittorrent to have no localhost authentication bypass.
 - Every device on the owner's Tailnet account can reach these ports. Restricting them to specific devices needs a Tailnet policy grant, which is not done. The workstation tunnel task remains installed as a fallback.
 
+## Freeleech preference (2026-12-17)
+
+- At the owner's request, a `Freeleech` custom format was added in Radarr and Sonarr through their APIs. It uses an indexer-flag condition: Radarr `G Freeleech` (value 1), Sonarr `Freeleech` (value 1). It is scored +1000 in every quality profile, with the minimum format score left at 0. Non-freeleech releases are still allowed.
+- The owner had also enabled the indexer's **Freeleech Only** filter in Prowlarr. While that filter is on, every result is freeleech and the custom format has no effect. A Radarr release search returned 30 results, all flagged `G_Freeleech`. To prefer freeleech rather than require it, turn the filter off.
+- The *arr apps rank quality before custom format score. A freeleech release only wins over a non-freeleech one of the same quality, or within a quality group.
+- Indexer seed limits are ratio 1.1 or 14 days. After that, the managers remove the torrent, and the library hardlink keeps the file.
+
 Keep machine addresses, the real NAS export values, host keys and authentication information out of Git. Existing local pin and address files are in ignored operator workspace storage. No new secrets need to be recorded.
