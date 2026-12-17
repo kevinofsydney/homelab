@@ -69,6 +69,7 @@ Read-only check after the owner completed the checklist:
 
 - At the owner's request, a `Freeleech` custom format was added in Radarr and Sonarr through their APIs. It uses an indexer-flag condition: Radarr `G Freeleech` (value 1), Sonarr `Freeleech` (value 1). It is scored +1000 in every quality profile, with the minimum format score left at 0. Non-freeleech releases are still allowed.
 - The owner had also enabled the indexer's **Freeleech Only** filter in Prowlarr. While that filter is on, every result is freeleech and the custom format has no effect. A Radarr release search returned 30 results, all flagged `G_Freeleech`. To prefer freeleech rather than require it, turn the filter off.
+- The owner then turned the filter off. Verified with a Radarr release search: 50 results, 29 of them freeleech. Among releases the profile allows, the freeleech copies ranked first within each quality. The quality order was unchanged (Remux-1080p ahead of Bluray-1080p). The first movie download was itself a freeleech release.
 - The *arr apps rank quality before custom format score. A freeleech release only wins over a non-freeleech one of the same quality, or within a quality group.
 - Indexer seed limits are ratio 1.1 or 14 days. After that, the managers remove the torrent, and the library hardlink keeps the file.
 
