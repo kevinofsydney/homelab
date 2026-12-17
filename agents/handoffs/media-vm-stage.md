@@ -1,6 +1,6 @@
 # Media guest provisioning
 
-Updated: 2026-12-15. The owner directed implementation to proceed after reviewing the [Phase 1 findings](media-phase-1-audit.md). The audit and source PRs merged after successful checks on their exact heads. [Audit PR #17](https://github.com/kevinofsydney/homelab/pull/17) · [Source PR #18](https://github.com/kevinofsydney/homelab/pull/18)
+Updated: 2026-12-17. The owner directed implementation to proceed after reviewing the [Phase 1 findings](media-phase-1-audit.md). The audit and source PRs merged after successful checks on their exact heads. [Audit PR #17](https://github.com/kevinofsydney/homelab/pull/17) · [Source PR #18](https://github.com/kevinofsydney/homelab/pull/18)
 
 ## Deployed and verified
 
@@ -57,5 +57,12 @@ Read-only check after the owner completed the checklist:
 - Seerr sent that request to Radarr with `searchForMovie: false`, even though the Radarr service has search enabled now. Watch whether new requests start a search.
 - Admin access dropped after the operator workstation slept. Added `scripts/media-tunnel.ps1`, which runs as a per-user logon task and is installed on the workstation. Two recovery cases were tested: a killed ssh, and a supervisor restart with an orphaned ssh.
 - Later the same day the whole supervisor stopped. Task result `0xC000013A` (console Ctrl+C or close) left the task idle, because Task Scheduler does not restart a task that exits. No matching sleep or logoff event was found. Hardening: ssh now runs in its own hidden console, the supervisor ignores Ctrl+C, and a 5-minute repeating trigger re-launches it. A mutex keeps one copy. Tested by killing the supervisor: the next trigger restored all five ports 80 s later.
+
+## Admin UIs on the Tailnet (2026-12-17)
+
+- With owner approval, Tailscale Serve publishes Radarr, Sonarr and Prowlarr as Tailnet-only HTTP on their own ports, and qBittorrent as Tailnet-only HTTPS on its port, all under the media Tailnet name. Seerr stays on HTTPS 443.
+- The first attempt used HTTPS for all four. The *arr apps returned absolute `http://` login redirects onto the HTTPS-only ports, which fail in a browser. They ignored `X-Forwarded-Proto` both through Serve and on direct loopback requests, so the *arr ports were switched to HTTP Serve.
+- Verified from the operator workstation over the Tailnet: the login pages load (HTTP 200 after redirect), unauthenticated APIs return 401 for the *arr apps and 403 for qBittorrent, a qBittorrent login through Serve succeeds, and Seerr is unchanged. Before publishing, the *arr apps were confirmed to have Forms authentication with "Authentication Required: Enabled", and qBittorrent to have no localhost authentication bypass.
+- Every device on the owner's Tailnet account can reach these ports. Restricting them to specific devices needs a Tailnet policy grant, which is not done. The workstation tunnel task remains installed as a fallback.
 
 Keep machine addresses, the real NAS export values, host keys and authentication information out of Git. Existing local pin and address files are in ignored operator workspace storage. No new secrets need to be recorded.
