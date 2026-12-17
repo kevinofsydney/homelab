@@ -95,7 +95,11 @@ sudo homelab-auto-update --dry-run
 
 Enabling the timer where an older weekly timer existed can start a run at once: `Persistent=true`
 catches up today's missed 04:30. Registry rate limits (HTTP 429/503) are waited out and retried
-up to 5 times.
+up to 5 times, and `docker pull` retries transient errors up to 3 times. Before pulling a
+versioned release (and any `same_version_as` companions), the updater checks registry manifests
+with `docker manifest inspect`; if a newly published GitHub release does not yet have its container
+images pushed, it waits silently up to 24 hours (or falls back to an older published release)
+before treating the missing manifest as a failure.
 
 Listing Immich's machine-learning tags takes about a minute and a half (the registry holds over
 200,000 build tags); the other apps take seconds.

@@ -14,10 +14,25 @@ ROOT = Path('/var/lib/homelab-fleet')
 CONFIG = Path('/etc/homelab-auto-update.json')
 DOCKER = {'docker-ce', 'docker-ce-cli', 'docker-ce-rootless-extras',
           'docker-compose-plugin', 'docker-buildx-plugin', 'containerd.io'}
+APT_RETRIES = 3
+APT_RETRY_DELAY = 30
 
 
 def output(*cmd):
     return sp.check_output(cmd, text=True, timeout=120).strip()
+
+
+def run_with_retry(cmd, attempts=APT_RETRIES, delay=APT_RETRY_DELAY, before_retry=None):
+    """Retry transient apt/mirror failures unless dpkg needs manual repair."""
+    for attempt in range(attempts):
+        try:
+            return sp.run(cmd, check=True)
+        except sp.CalledProcessError:
+            if attempt == attempts - 1 or output('dpkg', '--audit'):
+                raise
+            time.sleep(delay)
+            if before_retry:
+                before_retry()
 
 
 def apps():
@@ -100,11 +115,16 @@ def maintain(mode):
         raise RuntimeError('low disk space')
     if mode != 'security':
         check()
-    sp.run(['apt-get', 'update', '--error-on=any'], check=True)
+    run_with_retry(['apt-get', 'update', '--error-on=any'])
     before = output('dpkg-query', '-W').splitlines()
     try:
         if mode == 'security':
-            sp.run(['unattended-upgrade'], check=True)
+            run_with_retry(
+                ['unattended-upgrade'],
+                before_retry=lambda: run_with_retry(
+                    ['apt-get', 'update', '--error-on=any'], attempts=2, delay=15
+                ),
+            )
         else:
             cmd, selected = plan(mode)
             if cmd:

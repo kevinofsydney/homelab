@@ -20,6 +20,8 @@ STATE = Path('/var/lib/update-watch/state.json')
 PACKAGE_GRACE_DAYS = 2  # unattended-upgrades gets a chance first
 REBOOT_GRACE_DAYS = 3
 REPEAT_DAYS = 7
+SECURITY_OVERDUE_HOURS = 13
+FLEET_ACTIVE_UNITS = ('fleet@images', 'fleet@docker', 'fleet@os', 'fleet@security')
 WATCHLIST = re.compile(
     r'^(tailscale|docker-ce|docker-ce-cli|containerd\.io|docker-compose-plugin|docker-buildx-plugin'
     r'|openssh-server|openssh-client|openssl|libssl\S*|sudo|systemd|libc6|qemu-guest-agent'
@@ -65,6 +67,15 @@ command -v docker >/dev/null && docker ps --format '{{.Label "com.docker.compose
 
 true
 """
+
+
+def fleet_running() -> bool:
+    """Return True if any scheduled fleet maintenance unit is active or activating."""
+    res = subprocess.run(
+        ['systemctl', 'show', '--property=ActiveState', '--value', *FLEET_ACTIVE_UNITS],
+        capture_output=True, text=True, timeout=30,
+    )
+    return any(line.strip() in ('active', 'activating', 'reloading') for line in res.stdout.splitlines())
 
 
 def run(cmd: list[str], timeout: int = 120) -> str:
@@ -433,14 +444,20 @@ def collect(state, now, daily):
             if reboot and now - reboot > 86400:
                 urgent.append(f'{name} · Reboot overdue. Check backup and maintenance logs.')
             overdue = []
+            security_overdue = []
             for pkg in filter(critical, packages):
                 key = vm + '|' + pkg['name']
                 seen[key] = state.get('first_seen', {}).get(key, now)
                 age = now - seen[key]
-                if '-security' in pkg['suite'] and age >= 6 * 3600:
-                    urgent.append(f"{name} · Security patch overdue for {pkg['name']}. Check apt.")
+                if '-security' in pkg['suite'] and age >= SECURITY_OVERDUE_HOURS * 3600:
+                    security_overdue.append(pkg['name'])
                 elif age > 2 * 86400:
                     overdue.append(pkg)
+            if security_overdue:
+                names = sorted(set(security_overdue))
+                sample = ', '.join(names[:4]) + (', …' if len(names) > 4 else '')
+                noun = 'patch' if len(names) == 1 else 'patches'
+                urgent.append(f"{name} · {len(names)} security {noun} overdue ({sample}). Check apt.")
             if overdue:
                 review.append(f"{name} · Pending over 48h\n  " + ', '.join(summarise(overdue)[:4]))
             if daily:
@@ -456,9 +473,17 @@ def collect(state, now, daily):
     if flagged:
         review.append(f'{len(flagged)} servers have additional image advisories. '
                       'Compatible updates run nightly.')
+    failed_units = set()
+    for unit in ('proxmox-auto-update', 'fleet-notices', 'fleet@security', 'fleet@images', 'fleet@docker',
+                 'fleet@os', 'fleet@health', 'fleet@scan'):
+        if subprocess.call(['systemctl', 'is-failed', '--quiet', unit]) == 0:
+            failed_units.add(unit)
+            urgent.append(f'{unit} failed. Inspect the system journal.')
     combined_at = min(combined) if len(combined) == 6 else 0
     for job, hours in [('security', 8), ('os', 30), ('images', 30), ('docker', 30),
                        ('health', 30), ('scan', 30)]:
+        if f'fleet@{job}' in failed_units:
+            continue
         stamp = Path('/var/lib/homelab-fleet') / job
         last = stamp.stat().st_mtime if stamp.exists() else 0
         if job in ('os', 'docker'):
@@ -468,10 +493,6 @@ def collect(state, now, daily):
     for timer in ('proxmox-auto-update.timer', 'update-watch.timer', 'fleet-alert.timer'):
         if subprocess.call(['systemctl', 'is-active', '--quiet', timer]) != 0:
             urgent.append(f'{timer} stopped. Check scheduling.')
-    for unit in ('proxmox-auto-update', 'fleet-notices', 'fleet@security', 'fleet@images', 'fleet@docker',
-                 'fleet@os', 'fleet@health', 'fleet@scan'):
-        if subprocess.call(['systemctl', 'is-failed', '--quiet', unit]) == 0:
-            urgent.append(f'{unit} failed. Inspect the system journal.')
     return urgent, review, success, seen
 
 
@@ -480,15 +501,17 @@ def main():
     parser.add_argument('--dry-run', action='store_true')
     parser.add_argument('--urgent', action='store_true')
     args = parser.parse_args()
-    if args.urgent and subprocess.call(['systemctl', 'is-active', '--quiet', 'fleet@images',
-                                         'fleet@docker', 'fleet@os', 'fleet@security']) == 0:
+    if args.urgent and fleet_running():
         return
     now = int(time.time())
     state = json.loads(STATE.read_text()) if STATE.exists() else {}
     urgent, review, success, seen = collect(state, now, not args.urgent)
     completed = sorted(success)
     weekly = now - state.get('weekly', 0) >= 7 * 86400
-    changed = sorted(urgent) != state.get('urgent', [])
+    previous_urgent = set(state.get('urgent', []))
+    current_urgent = set(urgent)
+    new_urgent = current_urgent - previous_urgent
+    cleared = not current_urgent and bool(previous_urgent)
     if args.urgent:
         review, success = [], []
     elif sorted(success) == state.get('completed') and not weekly:
@@ -498,9 +521,9 @@ def main():
         success.append('Weekly maintenance check completed')
     else:
         review = [line for line in review if line not in state.get('review', [])]
-    if changed and not urgent and state.get('urgent'):
+    if cleared:
         success.append('Previous urgent alerts cleared')
-    due = (urgent and (changed or now - state.get('alarm', 0) >= 86400)) or review or success
+    due = (urgent and (bool(new_urgent) or now - state.get('alarm', 0) >= 86400)) or review or success
     message = render(urgent, review, success)
     if args.dry_run:
         print(message if due else 'No notification due')

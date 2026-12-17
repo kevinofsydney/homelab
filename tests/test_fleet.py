@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -74,3 +75,28 @@ class Maintenance(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 host.main('docker', host.IDS)
             update.assert_not_called()
+
+    def test_guest_run_with_retry_recovers_and_refreshes(self):
+        calls, sleeps, refreshes = [], [], []
+
+        def fake_run(cmd, check=False):
+            calls.append(cmd)
+            if len(calls) == 1:
+                raise subprocess.CalledProcessError(1, cmd)
+            return subprocess.CompletedProcess(cmd, 0)
+
+        with patch.object(guest.sp, 'run', fake_run), \
+             patch.object(guest, 'output', return_value=''), \
+             patch.object(guest.time, 'sleep', sleeps.append):
+            guest.run_with_retry(['unattended-upgrade'], before_retry=lambda: refreshes.append('refresh'))
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(sleeps, [guest.APT_RETRY_DELAY])
+        self.assertEqual(refreshes, ['refresh'])
+
+    def test_guest_run_with_retry_aborts_when_dpkg_dirty(self):
+        with patch.object(guest.sp, 'run', side_effect=subprocess.CalledProcessError(1, ['unattended-upgrade'])), \
+             patch.object(guest, 'output', return_value='half-configured pkg'), \
+             patch.object(guest.time, 'sleep') as sleep:
+            with self.assertRaises(subprocess.CalledProcessError):
+                guest.run_with_retry(['unattended-upgrade'])
+        sleep.assert_not_called()
