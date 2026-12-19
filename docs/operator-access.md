@@ -50,6 +50,8 @@ The first connection uses OpenSSH's normal host-key confirmation. Compare its fi
 
 Before remote setup on 19 December 2026, operator SSH used the LAN. The host had no Tailscale interface and the operator client showed no specific subnet route to its management address. The independent NAS offered an exit node and its SSH port was reachable over Tailscale. Neither observation verifies an off-site login to the hypervisor.
 
+On 19 December the owner approved direct Tailscale installation on the host for key-only SSH from three operator computers. Verified SSH from one over the tunnel using the LAN host key pin. Direct access to port 8006 timed out and incremented the drop counter. The encrypted transport used the home LAN for this test. The other two clients still require independent verification.
+
 Before travel, test from a mobile hotspot with home Wi-Fi disconnected. Use the trusted operator device and pinned host key. Confirm the management address routes through the intended private path, then verify SSH with `qm list` and check the management UI. A guest connection alone cannot establish host access. Avoid exposing management ports publicly or routing through worker VMs.
 
 For [direct host SSH](../proxmox/remote-access/README.md), restrict the Tailscale interface to verified operator nodes. An alternative is an independent always-on router with a single-host route restricted to trusted operator devices and management ports. Check overlapping networks, access policy and node expiry. Test again off-site. A powered-off or hung host requires an independent power or console path, or local help. Loss of household internet also needs an independent connection.
