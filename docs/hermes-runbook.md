@@ -20,6 +20,14 @@ sudo -iu hermes
 
 Inside that shell, user-service commands need `export XDG_RUNTIME_DIR=/run/user/$(id -u)` when not started from a login session.
 
+## Private mobile access
+
+Use the gateway Webapp for iOS and Android. With Tailscale connected, enter the full HTTPS origin printed by `sudo tailscale serve status` in **Gateway address**, omitting the backend port. Pair notifications separately on each phone under **Settings → Notifications**. Every signed-in device has the owner's full agent privileges.
+
+For an approved setup, check existing Serve routes and back up the private configuration first. As the service user, set `webapp.host` to `127.0.0.1`, `webapp.port` to `9120` and `webapp.public_url` to the VM's tailnet HTTPS origin. Configure sign-in before enabling `webapp.enabled` and restarting the gateway. Check the listener with `ss -ltn` and confirm anonymous API access is denied before running `sudo tailscale serve --bg 9120` on an unused HTTPS route. Never use Funnel or forward the port on a router.
+
+Verify from a separate tailnet client using normal certificate checks. Check the sign-in page, authenticated access, Telegram reconnection and each phone. For approved rollback, verify the route still belongs exclusively to Hermes, run `sudo tailscale serve --https=443 off`, disable the Webapp and restart the gateway. Preserve unrelated routes and intervening configuration changes.
+
 ## Everyday checks
 
 ```bash
