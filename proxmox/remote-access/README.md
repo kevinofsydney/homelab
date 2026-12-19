@@ -1,6 +1,6 @@
 # Private host SSH
 
-The Proxmox host runs ordinary key-only OpenSSH. The Tailscale daemon provides transport. Keep the existing LAN session open throughout setup. Have physical access for rollback. Do not enable public port forwarding, Tailscale SSH, Serve, subnet advertisements or exit-node routing.
+The Proxmox host runs ordinary key-only OpenSSH. Device approval controls enrollment when enabled. An approved device can still be compromised. The host checks the source address on the tunnel interface, and sshd independently requires an authorized key. The Tailscale daemon provides transport. Keep the existing LAN session open throughout setup. Have physical access for rollback. Do not enable public port forwarding, Tailscale SSH, Serve, subnet advertisements or exit-node routing.
 
 ## Installation with operator approval
 
@@ -9,7 +9,7 @@ The Proxmox host runs ordinary key-only OpenSSH. The Tailscale daemon provides t
 3. Follow the [signed Debian Trixie package instructions](https://pkgs.tailscale.com/stable/#debian-trixie). Verify the key against the reviewed client role checksum, use a scoped signing key and simulate installation before applying. Verify daemon startup and `nft list table inet operator_ssh`. Keep the Proxmox firewall and existing SSH policy unchanged.
 4. Run `tailscale up --accept-dns=false --accept-routes=false --ssh=false --netfilter-mode=off` on the host. Complete interactive enrollment in the intended tailnet. Keep login URLs and machine credentials private. With automatic netfilter management disabled the dedicated rules are essential.
 5. From an approved client, check the server fingerprint against the LAN pin. Use `ssh -o HostKeyAlias=<verified-LAN-host> -o StrictHostKeyChecking=yes root@<host-tailnet-address> qm list` with the correct known-hosts file. Verify input rule counters, LAN access and guest health. Check that direct web access over Tailscale is blocked. For the UI, use an authenticated SSH tunnel bound only to client loopback and verify the Proxmox certificate. Repeat the login over a hotspot without home Wi-Fi before travel.
-6. Review the allowlist when devices change. Remove retired addresses before deleting nodes. After host recovery, restore the firewall first and enroll a fresh identity. The host configuration archive excludes daemon state in /var/lib.
+6. Review the allowlist when devices change. Remove retired addresses before deleting nodes. After host recovery, restore the firewall first and enroll a fresh identity. The host configuration archive excludes daemon state in /var/lib. If the firewall is deliberately flushed, stop the daemon first and verify the policy returns on startup.
 
 ## Rollback
 

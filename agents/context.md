@@ -10,7 +10,7 @@ Preserve QNAP Plex and retain NextDNS initially. The BinaryLane VPS `agent-vps` 
 
 ## Current state and evidence
 
-2026-12-19 AEDT — Prepared [direct host SSH](../proxmox/remote-access/README.md). The rendered dual-stack policy passed `nft --check` on the host. The LAN host key matched the trusted pin and effective sshd settings require keys. Enrollment and off-site verification pending.
+2026-12-19 AEDT — Installed Tailscale 1.106.6 and the [direct host SSH policy](../proxmox/remote-access/README.md) with approval. The dual-stack policy passed `nft --check` and the daemon startup check. Verified the SSH host key, key-only LAN login, unchanged default route and DNS, active Proxmox firewall, seven running guests and healthy monitored services. Enrollment and off-site verification pending.
 
 2026-12-19 AEDT — Owner retained [Home Assistant](../docs/home-assistant.md#guard-and-recovery). Removed the time-based stop on the host, preserving the memory latch and separate Hermes expiries. Guard self-tests and a scheduled sample passed. Confirmed VM running, autostart on and backup job membership. [Remote operator access](../docs/operator-access.md#off-site-recovery) assessed read-only. No management route was added. An off-site login remains unverified.
 
