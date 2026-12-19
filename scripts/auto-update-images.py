@@ -37,6 +37,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -272,16 +273,20 @@ def mount_source(container: str, destination: str) -> Path:
 
 
 def backup_files(source: Path, patterns: list[str], dest: Path) -> list[str]:
-    dest.mkdir(parents=True, mode=0o700)
-    copied = []
-    for pattern in patterns:
-        for path in sorted(source.glob(pattern)):
-            if path.is_file():
-                target = dest / path.relative_to(source)
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(path, target)
-                copied.append(str(path.relative_to(source)))
-    (dest / "files.json").write_text(json.dumps({"source": str(source), "files": copied}))
+    dest.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+    # Publish only a complete rollback set. Never remove an existing run on failure.
+    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+        stage = Path(tmp)
+        copied = []
+        for pattern in patterns:
+            for path in sorted(source.glob(pattern)):
+                if path.is_file():
+                    target = stage / path.relative_to(source)
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(path, target)
+                    copied.append(str(path.relative_to(source)))
+        (stage / "files.json").write_text(json.dumps({"source": str(source), "files": copied}))
+        stage.rename(dest)
     return copied
 
 
@@ -328,6 +333,9 @@ def restore_dir(dest: Path) -> None:
 
 def prune_backups(service_dir: Path, keep: int = KEEP_BACKUPS) -> None:
     runs = sorted(p for p in service_dir.iterdir() if p.is_dir()) if service_dir.exists() else []
+    if service_dir == BACKUP_DIR / "n8n":
+        # Interrupted legacy copies must not count toward retained rollback sets.
+        runs = [p for p in runs if (p / "files.json").is_file()]
     for old in runs[:-keep]:
         shutil.rmtree(old)
 
@@ -389,6 +397,14 @@ def wait_healthy(app: dict, services: list[str], timeout: int = HEALTH_TIMEOUT) 
 
 # --- Update ------------------------------------------------------------------------------
 
+def check_backup_space(source: Path, patterns: list[str]) -> None:
+    paths = {p for pattern in patterns for p in source.glob(pattern) if p.is_file()}
+    needed = sum(p.stat().st_size for p in paths) + (3 << 30)
+    free = shutil.disk_usage(BACKUP_DIR).free
+    if free < needed:
+        raise RuntimeError(f"backup needs {needed >> 20} MiB including reserve, {free >> 20} MiB free")
+
+
 def check_service(app: dict, service: str, spec: dict, container: str | None, seen: dict,
                   now: float, chosen: dict[str, str], result: dict) -> dict | None:
     """Pull the service's next image and return an update candidate, or None when current."""
@@ -448,6 +464,9 @@ def check_service(app: dict, service: str, spec: dict, container: str | None, se
                 continue
             raise RuntimeError(f"image not published after {MANIFEST_WAIT_HOURS}h: {', '.join(missing)}")
     ref = f"{image}:{tag}"
+    # VM 140 stores containerd layers and rollback copies on the root filesystem.
+    if app["name"] == "n8n" and shutil.disk_usage("/").free < (6 << 30):
+        raise RuntimeError("less than 6 GiB free before n8n image pull")
     pull_image(ref)
     if "same_version_as" not in spec:
         chosen[service] = tag
@@ -510,6 +529,16 @@ def update_app(app: dict, stamp: str, dry_run: bool, seen: dict | None = None,
     if snapshots:
         watched = list(services)
     BACKUP_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try:
+        for c in candidates:
+            if c["spec"].get("backup") and c["container"]:
+                source = mount_source(c["container"], c["spec"]["data"])
+                if c["service"] == "n8n" and not (source / "database.sqlite").is_file():
+                    raise RuntimeError("missing n8n database")
+                check_backup_space(source, c["spec"]["backup"])
+    except Exception as exc:
+        result["failed"].append(f"{app['name']}: backup preflight failed ({exc}), left running")
+        return result
     stop = [*app["compose"], "stop"] if snapshots else [*app["compose"], "stop", *watched]
     run(stop, check=True)
 
@@ -519,6 +548,7 @@ def update_app(app: dict, stamp: str, dry_run: bool, seen: dict | None = None,
             if c["spec"].get("backup") and c["container"]:
                 c["backup"] = BACKUP_DIR / c["service"] / stamp
                 source = mount_source(c["container"], c["spec"]["data"])
+                check_backup_space(source, c["spec"]["backup"])
                 backup_files(source, c["spec"]["backup"], c["backup"])
         for service, source in snapshots:
             snapshot_dir(source, snapshot_root / stamp / service)

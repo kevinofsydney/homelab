@@ -10,6 +10,8 @@ Preserve QNAP Plex and retain NextDNS initially. The BinaryLane VPS `agent-vps` 
 
 ## Current state and evidence
 
+2026-12-19 AEDT — Restored [HA](../docs/home-assistant.md#guard-and-recovery) and [n8n](../compose/n8n/README.md#disk-full-recovery) with approval. Verified current QNAP backup mount and archives, HA homepage keyword, private n8n readiness, relay polling, fleet health for VM 140 and consecutive successful Kuma samples for both. Deployed the scan check on the host and the image updater on VM 140 only. Local `python -m unittest discover -s tests` passed 153 tests. Installed hashes matched and both live preflights passed. Check the next scheduled image and scan runs, disk growth and the trial deadline. No full update or pressure fault was induced.
+
 The owner authorized automatic PR merging for this project on 2026-10-27: "you can merge all PRs automatically for this project". Follow the canonical merge rule in root `AGENTS.md`; no per-PR confirmation is needed. Production deployment retains its separate explicit approval requirement.
 
 | Area | Prepared or completed | Still unverified or pending |

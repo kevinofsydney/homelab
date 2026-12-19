@@ -215,6 +215,32 @@ class FlowTests(unittest.TestCase):
     def override(self):
         return m.read_override(Path(self.app["compose_dir"]) / "auto-update.yml")
 
+    def test_no_stop_when_copy_would_consume_reserve(self):
+        self.app.pop("snapshot")
+        self.app["services"]["immich-server"].update(data="/db", backup=["*.sqlite"])
+        with patch.object(m.shutil, "disk_usage") as usage:
+            usage.return_value.free = 100
+            result = m.update_app(self.app, "stamp", dry_run=False)
+        self.assertIn("left running", result["failed"][0])
+        self.assertFalse(any("stop" in cmd for cmd in self.commands))
+
+    def test_incomplete_n8n_copy_does_not_displace_a_backup(self):
+        runs = m.BACKUP_DIR / "n8n"
+        for name in ("1", "2", "3"):
+            (runs / name).mkdir(parents=True)
+        for name in ("1", "2"):
+            (runs / name / "files.json").touch()
+        m.prune_backups(runs, keep=2)
+        self.assertTrue((runs / "1").exists())
+
+    def test_partial_copy_is_discarded(self):
+        root = Path(self.app["compose_dir"])
+        dest = root / "backups" / "stamp"
+        with patch.object(m.shutil, "copy2", side_effect=OSError("full")):
+            with self.assertRaises(OSError):
+                m.backup_files(root, ["*.yml"], dest)
+        self.assertEqual(list(dest.parent.iterdir()), [])
+
     def test_healthy_update_pins_both_images(self):
         result = m.update_app(self.app, "20261211T000000Z", dry_run=False)
         self.assertEqual(len(result["updated"]), 2)
@@ -258,6 +284,15 @@ class ManifestAndPullTests(unittest.TestCase):
                                             "same_version_as": "immich-server"},
             },
         }
+
+    def test_low_root_space_blocks_n8n_pull(self):
+        with patch.object(m.shutil, "disk_usage") as usage, patch.object(m, "pull_image") as pull:
+            usage.return_value.free = (6 << 30) - 1
+            with self.assertRaisesRegex(RuntimeError, "before n8n image pull"):
+                m.check_service({"name": "n8n"}, "relay",
+                                {"image": "n8nio/n8n", "same_version_as": "n8n"},
+                                None, {}, 0, {"n8n": "3.7.4"}, {})
+            pull.assert_not_called()
 
     def test_unpublished_manifest_under_24h_waits_without_failing(self):
         seen, chosen = {}, {}
