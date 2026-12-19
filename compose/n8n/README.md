@@ -1,4 +1,12 @@
-# Self-hosted n8n (planned)
+# Self-hosted n8n
+
+## Disk-full recovery
+
+On 19 December 2026 AEDT the 04:30 image job stopped the stack after the host reboot. Copying the 3.5 GiB SQLite database filled the guest root filesystem. Docker could not mount the old container to restart it. Serve returned 502 with the peer still online. Check the guest journal for `homelab-auto-update`, Docker state errors, free bytes, image inventory and rollback sets.
+
+With approval we removed six unused n8n images, keeping the running, previous and pending versions. This freed about 12 GiB. We started the existing pinned container and then the relay after readiness. Verify loopback and private HTTPS readiness, both containers, relay polling and monitoring. No backup retention change. The incomplete legacy copy without a manifest remains on disk and must never be used for restore.
+
+The deployed updater requires 6 GiB free before pulling n8n and the selected files plus 3 GiB free before stopping and again before copying. File backups are staged before publication. Monitor image and database growth if the gate blocks updates. Review unused images individually before approved cleanup. To revert, restore the saved pre-recovery updater with root-only execution permissions.
 
 **Status: n8n running (tailnet only); relay, owner setup and migration pending.** Live progress is in [Deployment evidence](#deployment-evidence). On 2026-11-24 the owner asked to move the cloud n8n workflows to the homelab, after the cloud plan's monthly execution cap became a limit. This README is the deployment plan and runbook. Every step marked **approval** changes running infrastructure, networks, credentials or backups and needs the owner's explicit go-ahead under [`AGENTS.md`](../../AGENTS.md). Steps 1–7 have run except the backup mount and the relay.
 

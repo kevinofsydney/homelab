@@ -58,6 +58,19 @@ def verify(vm, old=None):
     raise RuntimeError(f'VM {vm} did not recover')
 
 
+def check_scan_memory():
+    # Leave the HA trial floor plus one Trivy container's memory limit.
+    if not Path('/run/ha-trial-160.json').exists():
+        return
+    if output('qm', 'status', '160') != 'status: running':
+        return
+    available = next(int(line.split()[1]) for line in Path('/proc/meminfo').read_text().splitlines()
+                     if line.startswith('MemAvailable:'))
+    if available < 3 * 1024**2:
+        print(f'scan deferred during HA trial: {available} KiB available', flush=True)
+        raise RuntimeError('scan deferred')
+
+
 def update(vm, mode):
     print(vm, mode, flush=True)
     if mode == 'health':
@@ -71,6 +84,7 @@ def update(vm, mode):
     if mode == 'activate':
         cmd = ['true']
     if mode == 'scan':
+        check_scan_memory()
         cmd = ['flock', '-n', '/run/homelab-fleet.lock', '/usr/local/sbin/homelab-scan']
     if mode == 'images':
         cmd = ['systemctl', 'start', 'homelab-auto-update.service']

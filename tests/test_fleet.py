@@ -18,11 +18,26 @@ def load(path):
 
 watch = load('proxmox/update-watch/update-watch.py')
 images = load('scripts/auto-update-images.py')
+fleet = load('proxmox/fleet/fleet.py')
 scanner = load('proxmox/fleet/scan.py')
 guest = load('proxmox/fleet/guest.py')
 
 
 class Maintenance(unittest.TestCase):
+    @patch.object(fleet, 'output', return_value='status: running')
+    def test_trial_scan_headroom(self, status):
+        with patch.object(Path, 'exists', return_value=True), patch.object(Path, 'read_text') as read:
+            read.return_value = 'MemAvailable: 3145727 kB'
+            with self.assertRaisesRegex(RuntimeError, 'scan deferred'):
+                fleet.check_scan_memory()
+            status.return_value = 'status: stopped'
+            fleet.check_scan_memory()
+            status.return_value = 'status: running'
+            read.return_value = 'MemAvailable: 3145728 kB'
+            fleet.check_scan_memory()
+        with patch.object(Path, 'exists', return_value=False):
+            fleet.check_scan_memory()
+
     def test_docker_plugins_not_mislabeled(self):
         pkgs = [dict(name=n, version='2.0', **{'from': '1.0'})
                 for n in ['docker-compose-plugin', 'docker-buildx-plugin']]

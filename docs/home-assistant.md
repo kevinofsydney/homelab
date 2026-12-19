@@ -53,6 +53,8 @@ Alexa, Google Home and vendor routines remain in place. Independent voice contro
 
 ## Guard and recovery
 
+On 18 December at 08:32 AEDT the guard latched a memory stop. Host history showed about 1 GiB headroom near 08:30. Morning scans coincided with the fall, but the recorded reason does not identify the responsible workload or counter. On 19 December, with approval, we confirmed the identity, active timer, future deadline, clear pressure counters, over 7 GiB available, zero swap use and current backup. We archived the memory latch, restored autostart and started the guest. Verify the homepage from the monitoring guest and check fresh guard samples. Never clear an expiry or automatically restart under pressure. The original deadline and safety thresholds still apply.
+
 The host timer `ha-trial-160.timer` checks VM identity and samples memory roughly every minute. Separate counters track available memory below 1.5 GiB and continuous swap-ins. Either condition lasting 30 minutes, or the deadline, records a stop, clears autostart and requests graceful shutdown without forcing power off. A sampling gap resets the pressure window. The guard was tested with synthetic inputs. Check the actual VM status after a stop request.
 
 Read-only checks include `qm status 160`, `qm config 160`, `systemctl status ha-trial-160.timer` and `journalctl -u ha-trial-160.service`. Verify the NFS mount and current backup listing. The thin pool is overcommitted and does not auto-expand. Check actual free space. Do not change other guests as part of this trial.
