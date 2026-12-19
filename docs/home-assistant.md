@@ -1,6 +1,6 @@
-# Home Assistant trial runbook
+# Home Assistant runbook
 
-**Live on VM 160.** The seven-day trial began 14 December 2026 at 13:47:22 AEDT. The guard is set to request shutdown on 21 December at 13:47:22 AEDT. The owner has not approved permanent retention or destructive cleanup.
+**Retained on VM 160 by owner decision on 19 December 2026.** The host no longer shuts down HA at the original trial deadline. Autostart, memory protection, monitoring and backup membership remain enabled. The separate Hermes diagnostic and approval services retain their own expiry on 21 December at 13:47:22 AEDT. Keeping the VM does not extend those permissions.
 
 To create or edit a rule, follow the [automation handoff](../agents/handoffs/home-assistant-automations.md). Start with the [automation register](home-assistant-automations.md) for the three saved rules and their enabled states, test procedures and how to record changes. Use the ignored `.local/ha-trial-register.md` for site values, prior state and reversal details. The [feasibility review](../agents/handoffs/home-assistant-feasibility.md) and [original proposal at PR 48](https://github.com/kevinofsydney/homelab/blob/ae6193e72634828708947d22fa0a08592cd2e6ae/docs/home-assistant.md) are historical. In particular, the proposed memory floor and UI port changed.
 
@@ -53,15 +53,21 @@ Alexa, Google Home and vendor routines remain in place. Independent voice contro
 
 ## Guard and recovery
 
-On 18 December at 08:32 AEDT the guard latched a memory stop. Host history showed about 1 GiB headroom near 08:30. Morning scans coincided with the fall, but the recorded reason does not identify the responsible workload or counter. On 19 December, with approval, we confirmed the identity, active timer, future deadline, clear pressure counters, over 7 GiB available, zero swap use and current backup. We archived the memory latch, restored autostart and started the guest. Verify the homepage from the monitoring guest and check fresh guard samples. Never clear an expiry or automatically restart under pressure. The original deadline and safety thresholds still apply.
+On 18 December at 08:32 AEDT the guard latched a memory stop. Host history showed about 1 GiB headroom near 08:30. Morning scans coincided with the fall, but the recorded reason does not identify the responsible workload or counter. On 19 December, with approval, we confirmed the identity, active timer, future deadline, clear pressure counters, over 7 GiB available, zero swap use and current backup. We archived the memory latch, restored autostart and started the guest. Verify the homepage from the monitoring guest and check fresh guard samples. Never clear an expiry or automatically restart under pressure. The retention decision later removed the calendar stop.
 
-The host timer `ha-trial-160.timer` checks VM identity and samples memory roughly every minute. Separate counters track available memory below 1.5 GiB and continuous swap-ins. Either condition lasting 30 minutes, or the deadline, records a stop, clears autostart and requests graceful shutdown without forcing power off. A sampling gap resets the pressure window. The guard was tested with synthetic inputs. Check the actual VM status after a stop request.
+The host timer `ha-trial-160.timer` checks VM identity and samples memory roughly every minute. Separate counters track available memory below 1.5 GiB and continuous swap-ins. Either condition lasting 30 minutes records a stop, clears autostart and requests graceful shutdown without forcing power off. A sampling gap resets the pressure window. The guard was tested with synthetic inputs. Check the actual VM status after a stop request.
 
 Read-only checks include `qm status 160`, `qm config 160`, `systemctl status ha-trial-160.timer` and `journalctl -u ha-trial-160.service`. Verify the NFS mount and current backup listing. The thin pool is overcommitted and does not auto-expand. Check actual free space. Do not change other guests as part of this trial.
 
-## End of trial
+### Retention and recovery after a host rebuild
 
-1. Pause the [trial monitor](#uptime-kuma-monitor) before shutdown. Before the deadline, review approved actions and allow playback to stop. Verify the lamp was restored or deliberately overridden. Restore any vendor schedules paused for testing. Capture the current configuration privately and check backup coverage.
+The existing timer and state file keep their original names for compatibility with the fleet scan check. In `/root/haos/guard.py`, only the pressure result (`if trip:`) creates a new memory latch. The old deadline file is inert. Preserve the identity check, existing latch handling, sampling windows and graceful stop. After restoring a host backup check the guard before enabling the timer. The archived `guard.py.before-retention` enforces the old deadline and would stop HA after that date. Only restore it with a newly approved future deadline and a deliberate return to a trial.
+
+Run `python3 /root/haos/guard.py test`, verify a successful scheduled sample in the journal, check VM status and autostart, then verify consecutive homepage keyword checks.
+
+## Optional retirement with separate approval
+
+1. Pause the [trial monitor](#uptime-kuma-monitor) before shutdown. Review approved actions and allow playback to stop. Verify the lamp was restored or deliberately overridden. Restore any vendor schedules paused for testing. Capture the current configuration privately and check backup coverage.
 2. Disable the three rules per the [register](home-assistant-automations.md). Stop new proposals first. Follow the two Hermes rollback procedures independently, including grants, skill, menu, services and keys. The expiry checks stop delivery but do not remove the configuration.
 3. While the UI is available, reconcile new pairings and authorizations with the owner. Revoke the operator token when retiring access. Preserve unrelated accounts and settings. Check whether third-party compatibility was already enabled before reverting it. Old archives may contain credentials.
 4. Confirm the VM is off. Leave it off for 24–48 hours and verify vendor apps, physical controls, lighting schedules, Alexa and Google Home. Record failures and the owner's keep or remove decision. Do not bypass the guard to restart the VM.
