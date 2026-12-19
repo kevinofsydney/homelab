@@ -1,0 +1,16 @@
+# Replace both lists with the individual addresses of trusted operator nodes.
+# Atomically replace only this table, preserving all Proxmox and guest rules.
+destroy table inet operator_ssh
+table inet operator_ssh {
+    chain input {
+        type filter hook input priority -10; policy accept;
+        iifname "tailscale0" ip saddr { REPLACE_OPERATOR_IPV4_LIST } tcp dport 22 counter accept
+        iifname "tailscale0" ip6 saddr { REPLACE_OPERATOR_IPV6_LIST } tcp dport 22 counter accept
+        iifname "tailscale0" counter drop
+    }
+    chain forward {
+        type filter hook forward priority -10; policy accept;
+        iifname "tailscale0" counter drop
+        oifname "tailscale0" counter drop
+    }
+}

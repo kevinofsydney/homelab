@@ -10,6 +10,8 @@ Preserve QNAP Plex and retain NextDNS initially. The BinaryLane VPS `agent-vps` 
 
 ## Current state and evidence
 
+2026-12-19 AEDT — Prepared [direct host SSH](../proxmox/remote-access/README.md). The rendered dual-stack policy passed `nft --check` on the host. The LAN host key matched the trusted pin and effective sshd settings require keys. Enrollment and off-site verification pending.
+
 2026-12-19 AEDT — Owner retained [Home Assistant](../docs/home-assistant.md#guard-and-recovery). Removed the time-based stop on the host, preserving the memory latch and separate Hermes expiries. Guard self-tests and a scheduled sample passed. Confirmed VM running, autostart on and backup job membership. [Remote operator access](../docs/operator-access.md#off-site-recovery) assessed read-only. No management route was added. An off-site login remains unverified.
 
 2026-12-19 AEDT — Restored [HA](../docs/home-assistant.md#guard-and-recovery) and [n8n](../compose/n8n/README.md#disk-full-recovery) with approval. Verified current QNAP backup mount and archives, HA homepage keyword, private n8n readiness, relay polling, fleet health for VM 140 and consecutive successful Kuma samples for both. Deployed the scan check on the host and the image updater on VM 140 only. Local `python -m unittest discover -s tests` passed 153 tests. Installed hashes matched and both live preflights passed. Check the next scheduled image and scan runs, disk growth and the independent Hermes expiries. No full update or pressure fault was induced.
